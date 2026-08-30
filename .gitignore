@@ -9,6 +9,7 @@ core/src/doc_*.md
 /oodle
 .idea/
 config.json
+/.env
 *.db
 config.yaml
 backups/

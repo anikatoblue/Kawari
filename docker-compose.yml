@@ -1,0 +1,50 @@
+name: ${COMPOSE_PROJECT_NAME:-kawari-755h2}
+
+services:
+  server:
+    image: kawari:7.55h2
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        RUST_IMAGE: rust:1.98.0-bookworm
+        OODLE_RELEASE: 2026-06-04-1357
+        OODLE_ASSET: clang-x64-release.zip
+        OODLE_SHA256: 6f1faacc3064c4db4e3cd772cd9ae6ef29d65df3f36744d59555e2b8b44bb3a4
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    volumes:
+      - type: volume
+        source: state
+        target: /var/lib/kawari
+      - type: bind
+        source: ${FFXIV_GAME_PATH:?Set FFXIV_GAME_PATH in .env}
+        target: /game
+        read_only: true
+      - type: bind
+        source: ${KAWARI_CONFIG_PATH:-./config.yaml.example}
+        target: /var/lib/kawari/config.yaml
+        read_only: true
+    ports:
+      - 127.0.0.1:21057:21057/tcp
+      - 127.0.0.1:21058:21058/tcp
+      - 127.0.0.1:21059:21059/tcp
+      - 127.0.0.1:21060:21060/tcp
+      - 127.0.0.1:21061:21061/tcp
+      - 127.0.0.1:21062:21062/tcp
+      - 127.0.0.1:21063:21063/tcp
+      - 127.0.0.1:21064:21064/tcp
+      - 127.0.0.1:21065:21065/tcp
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:21064/healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    stop_grace_period: 20s
+
+volumes:
+  state:

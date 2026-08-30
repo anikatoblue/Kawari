@@ -1,0 +1,61 @@
+filesystem:
+  game_path: /game
+  additional_search_paths: []
+  unpack_path: ""
+  navimesh_path: navimesh
+  additional_resource_paths: []
+
+admin:
+  listen_address: 0.0.0.0
+  port: 21057
+  server_name: http://admin.ffxiv.localhost:21057
+
+frontier:
+  listen_address: 0.0.0.0
+  port: 21058
+  server_name: http://frontier.ffxiv.localhost:21058
+  worlds_open: true
+  login_open: true
+
+lobby:
+  listen_address: 0.0.0.0
+  port: 21059
+  server_name: 127.0.0.1
+
+login:
+  listen_address: 0.0.0.0
+  port: 21060
+  server_name: http://ffxiv-login.square.localhost:21060
+  enable_registration: true
+
+patch:
+  listen_address: 0.0.0.0
+  port: 21061
+  patches_location: patches
+  server_name: http://patch.ffxiv.localhost:21061
+  supported_platforms:
+    - win32
+
+web:
+  listen_address: 0.0.0.0
+  port: 21062
+  server_name: http://ffxiv.localhost:21062
+
+world:
+  listen_address: 0.0.0.0
+  port: 21063
+  healthcheck_port: 21064
+  server_name: 127.0.0.1
+  world_id: 63
+  enable_packet_obsfucation: false
+  enable_packet_compression: true
+  login_message: Welcome to Kawari 7.58h1!
+  generate_navmesh: true
+  active_festivals: [0, 0, 0, 0, 0, 0, 0, 0]
+  accept_new_characters: true
+  exp_bonus: false
+  language: en
+
+tweaks:
+  always_allow_skipping: false
+  enforce_validity_checks: true

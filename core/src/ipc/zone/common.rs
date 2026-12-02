@@ -1,5 +1,4 @@
 use binrw::binrw;
-use bitflags::bitflags;
 use strum_macros::FromRepr;
 
 #[binrw]
@@ -54,7 +53,7 @@ pub enum FellowshipActivityTag {
 /// Represents housing appeal tags that players can set for their owned housing.
 #[binrw]
 #[brw(repr = u8)]
-#[derive(Clone, Debug, Default, FromRepr)]
+#[derive(Clone, Copy, Debug, Default, FromRepr)]
 pub enum HousingAppealTag {
     #[default]
     None = 0,
@@ -172,24 +171,4 @@ pub enum AvailabilityType {
 
     /// Plot participated in lottery cycle, no more bidding allowed.
     InResultsPeriod = 2,
-}
-
-#[binrw]
-#[derive(Clone, Copy, PartialEq, Eq, Default)]
-pub struct HousingFlags(u8);
-
-bitflags! {
-    impl HousingFlags: u8 {
-        const PLOT_OWNED = 1 << 0;
-        const VISITORS_ALLOWED = 1 << 1;
-        const HAS_SEARCH_COMMENT = 1 << 2;
-        const HOUSE_BUILT = 1 << 3;
-        const OWNED_BY_FC = 1 << 4;
-    }
-}
-
-impl std::fmt::Debug for HousingFlags {
-    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        bitflags::parser::to_writer(self, f)
-    }
 }

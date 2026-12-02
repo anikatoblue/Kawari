@@ -5,7 +5,7 @@ use super::{WorldDatabase, models, schema};
 use crate::GameData;
 use crate::database::House;
 use kawari::common::{HouseId, HousingFlag, LandData, LandFlag, PlotState, internal_housing_row};
-use kawari::ipc::zone::{OwnedHousing, PlotSize};
+use kawari::ipc::zone::{HousingAppealTag, OwnedHousing, PlotSize};
 
 impl WorldDatabase {
     pub fn find_house(&mut self, the_house_id: HouseId) -> Option<House> {
@@ -344,5 +344,18 @@ impl WorldDatabase {
             .set(house_type.eq(sequence))
             .execute(&mut self.connection)
             .unwrap();
+    }
+
+    /// Returns the appeal tags for this estate.
+    pub fn find_appeal_tags(&mut self, for_house_id: HouseId) -> [HousingAppealTag; 3] {
+        let house_details = self.find_house(for_house_id).unwrap_or_default();
+        let tags_as_u8s: [u8; 3] =
+            serde_json::from_str(&house_details.appeal_tags).unwrap_or_default();
+
+        [
+            HousingAppealTag::from_repr(tags_as_u8s[0] as usize).unwrap_or_default(),
+            HousingAppealTag::from_repr(tags_as_u8s[1] as usize).unwrap_or_default(),
+            HousingAppealTag::from_repr(tags_as_u8s[2] as usize).unwrap_or_default(),
+        ]
     }
 }

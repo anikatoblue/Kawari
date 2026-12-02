@@ -380,6 +380,7 @@ pub enum ClientTriggerCommand {
         ward_index: u8,
     },
 
+    /// The client requests information about a housing ward from an aetheryte's ward selection menu.
     #[brw(magic = 1107u32)]
     RequestHousingWardInfo {
         /// The zone id of the housing ward.
@@ -403,6 +404,14 @@ pub enum ClientTriggerCommand {
         #[br(map = read_bool_from::<u16>)]
         #[bw(map = write_bool_as::<u16>)]
         to_storeroom: bool, // TODO: This might actually just be a u8
+    },
+
+    /// The client requests an estate's short message/greeting from the ward selection menu.
+    #[brw(magic = 1116u32)]
+    RequestEstateGreeting {
+        zone_id: u32,
+        plot_index: u8,
+        ward_index: u8,
     },
 
     /// The client requests the housing inventory be sent to them. This happens automatically after opening the Interior Furnishings menu.

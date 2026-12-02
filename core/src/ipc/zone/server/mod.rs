@@ -120,7 +120,7 @@ pub use house_list::{House, HouseExterior, HouseList};
 
 mod housing_ward;
 pub use housing_ward::{
-    ApartmentBuildingState, HousingWardInfo, HousingWardSummaryItem,
+    ApartmentBuildingState, HousingWardInfo, HousingWardSummaryItem, HousingWardSummaryItemFlags,
     UpdateMapMarkersForWardDivision, WardDivisionInfo, WardMapInfo, WardMapInfoFlags,
 };
 
@@ -130,7 +130,7 @@ pub use housing_interior_furniture::{
 };
 
 mod estate_profile;
-pub use estate_profile::EstateProfile;
+pub use estate_profile::*;
 
 mod plot_acquire_info;
 pub use plot_acquire_info::PlotAcquireInfo;

@@ -2,7 +2,7 @@ use binrw::binrw;
 
 use crate::common::{HouseId, read_string, write_string};
 
-/// Contains the greeting text for a specific occupied plot
+/// Contains the greeting text for a specific occupied plot.
 #[binrw]
 #[derive(Debug, Default, Clone)]
 pub struct HousingEstateGreeting {

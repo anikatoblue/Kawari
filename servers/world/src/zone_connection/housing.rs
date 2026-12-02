@@ -1,8 +1,13 @@
 use crate::ZoneConnection;
 
 use kawari::{
-    common::{EstateType, HouseId, HouseUnit},
-    ipc::zone::{EstateProfile, HousingAppealTag, ServerZoneIpcData, ServerZoneIpcSegment},
+    common::{EstateType, HouseId, HouseUnit, HousingFlag, LogMessageType},
+    config::get_config,
+    ipc::zone::{
+        EstateProfile, EstateProfileIcon, HousingEstateGreeting, HousingWardInfo,
+        HousingWardSummaryItem, HousingWardSummaryItemFlags, PurchaseType, ServerZoneIpcData,
+        ServerZoneIpcSegment, TenantType,
+    },
 };
 
 impl ZoneConnection {
@@ -21,12 +26,17 @@ impl ZoneConnection {
 
         // See if this house is owned or not.
         let house_info;
+        let house_exterior;
+        let appeal_tags;
         {
             let mut database = self.database.lock();
             house_info = database.find_house(house_id);
+            house_exterior = database
+                .find_house_exterior_details(house_id)
+                .unwrap_or_default();
+            appeal_tags = database.find_appeal_tags(house_id);
         }
 
-        let estate_profile;
         if let Some(house_info) = house_info {
             let owner_info;
             {
@@ -39,17 +49,17 @@ impl ZoneConnection {
                 }
             }
 
-            // TODO: Might be better to do this deserialization in the housing database code, but at the moment this is literally the only spot it's used...
-            let tags_as_u8s: [u8; 3] = serde_json::from_str(&house_info.appeal_tags).unwrap();
-            let appeal_tags = [
-                HousingAppealTag::from_repr(tags_as_u8s[0] as usize).unwrap_or_default(),
-                HousingAppealTag::from_repr(tags_as_u8s[1] as usize).unwrap_or_default(),
-                HousingAppealTag::from_repr(tags_as_u8s[2] as usize).unwrap_or_default(),
-            ];
+            let house_icon = if house_exterior.is_under_construction() {
+                EstateProfileIcon::EstateNotBuilt
+            } else if house_info.is_locked {
+                EstateProfileIcon::NoVisitors
+            } else {
+                EstateProfileIcon::VisitorsAllowed
+            };
 
-            estate_profile =
+            let estate_profile =
                 ServerZoneIpcSegment::new(ServerZoneIpcData::EstateProfile(EstateProfile {
-                    house_icon: 1, // TODO: Don't hardcode this
+                    house_icon,
                     estate_name: house_info.house_name,
                     estate_greeting: house_info.house_greeting,
                     owner_name: if let Some(owner_info) = owner_info {
@@ -70,6 +80,7 @@ impl ZoneConnection {
             );
         }
     }
+
     pub async fn send_plotpriceinfo(&mut self, zone_id: u32, plot_index: u8) {
         let plot_price;
         {
@@ -89,5 +100,100 @@ impl ZoneConnection {
                 "send_plotpriceinfo: Unable to find plot price for plot {plot_index} in zone {zone_id}"
             );
         }
+    }
+
+    pub async fn send_estate_greeting(&mut self, zone_id: u32, plot_index: u8, ward_index: u8) {
+        let world_id = get_config().world.world_id;
+        let house_id = HouseId::from_plot_ids(zone_id as u16, ward_index, plot_index, world_id);
+        let house_details;
+        {
+            let mut database = self.database.lock();
+            house_details = database.find_house(house_id);
+        }
+
+        if let Some(house_details) = house_details {
+            let greeting = house_details.house_greeting.clone();
+            let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::HousingEstateGreeting(
+                HousingEstateGreeting {
+                    id: house_id,
+                    greeting,
+                    ..Default::default()
+                },
+            ));
+            self.send_ipc_self(ipc).await;
+        } else {
+            tracing::warn!(
+                "send_estate_greeting: Unable to find house details for house id {}",
+                i64::from(house_id)
+            );
+            self.send_eventlogmessage(None, LogMessageType::UnexpectedErrorOccurred, None)
+                .await;
+        }
+    }
+
+    pub async fn send_housing_ward_info(&mut self, zone_id: u32, ward_index: u32) {
+        type SummaryFlags = HousingWardSummaryItemFlags;
+
+        let world_id = get_config().world.world_id;
+
+        let mut info = HousingWardInfo {
+            id: HouseId::from_plot_ids(zone_id as u16, ward_index as u8, 0, world_id),
+            house_summaries: vec![HousingWardSummaryItem::default(); HousingWardSummaryItem::COUNT],
+            // TODO: Don't hardcode these purchase and tenant types someday?
+            main_division_tenant_type: TenantType::Personal,
+            main_division_purchase_type: PurchaseType::Lottery,
+            sub_division_tenant_type: TenantType::Personal,
+            sub_division_purchase_type: PurchaseType::Lottery,
+        };
+
+        {
+            let mut database = self.database.lock();
+            let mut game_data = self.game_data.lock();
+            let houses =
+                database.find_houses_in_ward(&mut game_data, zone_id as u16, ward_index as u16);
+            for (index, plot) in info.house_summaries.iter_mut().enumerate() {
+                plot.plot_price = game_data
+                    .get_plot_price(zone_id as u16, index as u8)
+                    .unwrap_or_default();
+
+                let house_id =
+                    HouseId::from_plot_ids(zone_id as u16, ward_index as u8, index as u8, world_id);
+                let house_details = database.find_house(house_id);
+                if let Some(house_details) = house_details {
+                    plot.tags = database.find_appeal_tags(house_id);
+
+                    let house_flags = houses[index].flags;
+                    if house_flags & HousingFlag::OPEN == HousingFlag::OPEN {
+                        plot.flags |= SummaryFlags::VISITORS_ALLOWED;
+                    }
+
+                    if house_flags & HousingFlag::OWNED_BY_FC == HousingFlag::OWNED_BY_FC {
+                        plot.flags |= SummaryFlags::OWNED_BY_FC;
+                    }
+
+                    if !house_details.house_greeting.is_empty() {
+                        plot.flags |= SummaryFlags::HAS_SEARCH_COMMENT;
+                    }
+
+                    let house_exterior = database
+                        .find_house_exterior_details(house_id)
+                        .unwrap_or_default();
+                    if !house_exterior.is_under_construction() {
+                        plot.flags |= SummaryFlags::HOUSE_BUILT;
+                    }
+                    // TODO: Fetch FC name instead if the plot is owned by an FC
+                    let chara_details = database
+                        .find_character(Some(house_details.owner_id as u64), None)
+                        .unwrap_or_default();
+                    plot.name = if !chara_details.name.is_empty() {
+                        chara_details.name
+                    } else {
+                        "(Unable to retrieve)".to_string()
+                    };
+                }
+            }
+        }
+        let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::HousingWardInfo(info));
+        self.send_ipc_self(ipc).await;
     }
 }

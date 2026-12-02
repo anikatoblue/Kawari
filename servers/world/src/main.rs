@@ -1825,6 +1825,21 @@ async fn process_packet(
                                 ClientTriggerCommand::ZoneDiceRoll { num_sides } => {
                                     connection.send_dice_roll(num_sides as u16).await;
                                 }
+                                ClientTriggerCommand::RequestEstateGreeting {
+                                    zone_id,
+                                    plot_index,
+                                    ward_index,
+                                } => {
+                                    connection
+                                        .send_estate_greeting(zone_id, plot_index, ward_index)
+                                        .await;
+                                }
+                                ClientTriggerCommand::RequestHousingWardInfo {
+                                    zone_id,
+                                    ward_index,
+                                } => {
+                                    connection.send_housing_ward_info(zone_id, ward_index).await;
+                                }
                                 _ => {
                                     // inform the server of our trigger, it will handle sending it to other clients
                                     connection

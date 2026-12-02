@@ -815,6 +815,10 @@ ServerZoneIpcType:
   comment: Sent to the client to inform them of an update to one of their owned/shared estates.
   opcode: 536
   size: 24
+- name: BoughtMarketBoardItem
+  comment: Sent after buying an item from the market board.
+  opcode: 363
+  size: 16
 ClientZoneIpcType:
 - name: InitRequest
   comment: Sent by the client when they successfully initialize with the server, and they need several bits of information (e.g. what zone to load.)
@@ -1228,6 +1232,10 @@ ClientZoneIpcType:
   comment: Sent when joining a Fellowship from the Fellowship Finder.
   opcode: 555
   size: 8
+- name: BuyMarketBoardItem
+  comment: Sent when buying an item from the marketboard.
+  opcode: 337
+  size: 40
 ServerLobbyIpcType:
 - name: NackReply
   comment: Sent by the server to indicate an lobby error occured.

@@ -684,6 +684,13 @@ pub enum ClientZoneIpcData {
     SearchFellowshipsJoin {
         community_id: u64,
     },
+    BuyMarketBoardItem {
+        unk1: [u8; 16],
+        item_id: u32,
+        unk2: u32,
+        unk3: u32,
+        unk4: [u8; 12],
+    },
 }
 
 #[cfg(test)]

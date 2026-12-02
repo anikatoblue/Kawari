@@ -19,7 +19,7 @@ use physis::equipment::EquipSlot;
 use kawari::ipc::chat::ClientChatIpcData;
 
 use kawari::ipc::zone::{
-    ActorControlCategory, CWLSLeaveReason, ClientTriggerTarget, Conditions,
+    ActorControlCategory, BoughtMarketBoardItem, CWLSLeaveReason, ClientTriggerTarget, Conditions,
     ContentFinderUserAction, CrossRealmListing, CrossRealmListings, DutyFinderSetting,
     DutySupportInformation, EventLogMessage, EventType, FurnitureTranslatedForObserver,
     InventoryActionAck, InventoryActionAckAction, ItemInfo, LinkshellInviteResponse,
@@ -41,7 +41,8 @@ use kawari::packet::oodle::OodleNetwork;
 use kawari::packet::{ConnectionState, ConnectionType, SegmentData, parse_packet_header};
 use kawari_world::lua::{KawariLua, KawariLuaState, LuaPlayer};
 use kawari_world::{
-    ChatConnection, CustomIpcConnection, Event, EventHandler, GameData, Roulette, ZoneConnection,
+    ChatConnection, CustomIpcConnection, Event, EventHandler, GameData, ItemInfoQuery, Roulette,
+    ZoneConnection,
 };
 use kawari_world::{
     ChatConnectionChannels, ChatPlayerData, ClientHandle, ClientId, FromServer, MessageInfo,
@@ -3906,6 +3907,54 @@ async fn process_packet(
                                 });
 
                             connection.send_ipc_self(ipc).await;
+                        }
+                        ClientZoneIpcData::BuyMarketBoardItem {
+                            item_id,
+                            unk2,
+                            unk3,
+                            ..
+                        } => {
+                            let result;
+                            {
+                                let mut game_data = connection.game_data.lock();
+                                result = game_data.get_item_info(ItemInfoQuery::ById(*item_id))
+                            }
+
+                            let cost = 1; // TOOD: placeholder
+                            let quantity = 1;
+
+                            if let Some(item_info) = result
+                                && let Some(add_result) = connection
+                                    .player_data
+                                    .inventory
+                                    .add_in_next_free_slot(Item::new(&item_info, quantity))
+                            {
+                                connection.player_data.inventory.currency.gil.quantity = connection
+                                    .player_data
+                                    .inventory
+                                    .currency
+                                    .gil
+                                    .quantity
+                                    .saturating_sub(cost); // TODO: update gil
+
+                                let ipc = ServerZoneIpcSegment::new(
+                                    ServerZoneIpcData::UpdateInventorySlot(ItemInfo {
+                                        ..add_result
+                                    }),
+                                );
+                                connection.send_ipc_self(ipc).await;
+
+                                let ipc = ServerZoneIpcSegment::new(
+                                    ServerZoneIpcData::BoughtMarketBoardItem(
+                                        BoughtMarketBoardItem {
+                                            unk2: *unk2,
+                                            unk3: *unk3,
+                                            ..Default::default()
+                                        },
+                                    ),
+                                );
+                                connection.send_ipc_self(ipc).await;
+                            }
                         }
                         ClientZoneIpcData::Unknown { unk } => {
                             tracing::warn!(

@@ -129,6 +129,15 @@ impl MarketBoardOfferings {
     pub const COUNT: usize = 10;
 }
 
+#[binrw]
+#[derive(Debug, Clone, Default)]
+pub struct BoughtMarketBoardItem {
+    pub item_id: u32,
+    pub unk1: u32,
+    pub unk2: u32,
+    pub unk3: u32,
+}
+
 #[cfg(test)]
 mod tests {
     use crate::common::ensure_size;

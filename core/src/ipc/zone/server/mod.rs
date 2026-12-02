@@ -158,8 +158,8 @@ pub use map_effects::MapEffects;
 
 mod marketboard;
 pub use marketboard::{
-    MarketBoardHistory, MarketBoardHistoryEntry, MarketBoardItem, MarketBoardItems,
-    MarketBoardOfferingEntry, MarketBoardOfferings,
+    BoughtMarketBoardItem, MarketBoardHistory, MarketBoardHistoryEntry, MarketBoardItem,
+    MarketBoardItems, MarketBoardOfferingEntry, MarketBoardOfferings,
 };
 
 mod linkshell;
@@ -1501,6 +1501,7 @@ pub enum ServerZoneIpcData {
         #[brw(pad_after = 4)]
         land_data: crate::common::LandData,
     },
+    BoughtMarketBoardItem(BoughtMarketBoardItem),
 }
 
 #[cfg(test)]

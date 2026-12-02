@@ -436,10 +436,11 @@ pub enum ClientZoneIpcData {
         response: u8,
     },
     RequestMarketBoardItems {
-        #[brw(pad_before = 4)] // empty
-        sequence: u16, // probably
-        #[br(count = 130)]
-        #[brw(pad_size_to = 130)]
+        sequence1: u32,
+        sequence2: u16,
+        unk1: u16,
+        #[br(count = 128)]
+        #[brw(pad_size_to = 128)]
         unk: Vec<u8>,
     },
     CreateLocalLinkshellRequest {
@@ -655,15 +656,19 @@ pub enum ClientZoneIpcData {
     RequestRecruitingPartyCount {
         unk1: [u8; 8], // empty, as far as i've seen
     },
-    UnkMarketBoardRequest1 {
+    ReuqestMarketBoardItem {
         /// Corresponds to an item on the marketboard. Index into the Item Excel sheet.
         item_id: u32,
         unk2: u32,
     },
-    UnkMarketBoardRequest2 {
-        unk1: u32,
-        #[brw(pad_after = 3)] // unused
+    RequestMarketBoardOffers {
+        /// The index we're requesting offers from.
+        start_index: u8,
+        /// The request ID.
         request_id: u8,
+        /// Unknown purpose.
+        #[brw(pad_after = 2)] // empty
+        unk1: u32,
     },
     PerformanceNote {
         unk1: [u8; 24],

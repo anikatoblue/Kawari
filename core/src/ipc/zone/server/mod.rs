@@ -157,7 +157,10 @@ mod map_effects;
 pub use map_effects::MapEffects;
 
 mod marketboard;
-pub use marketboard::{MarketBoardHistory, MarketBoardHistoryEntry, MarketBoardItem};
+pub use marketboard::{
+    MarketBoardHistory, MarketBoardHistoryEntry, MarketBoardItem, MarketBoardItems,
+    MarketBoardOfferingEntry, MarketBoardOfferings,
+};
 
 mod linkshell;
 pub use linkshell::*;
@@ -879,15 +882,7 @@ pub enum ServerZoneIpcData {
         #[brw(pad_after = 7)] // empty
         opponent_name: String,
     },
-    MarketBoardItems {
-        /// The items contained in this search result.
-        #[br(count = 21)]
-        #[brw(pad_size_to = 21 * MarketBoardItem::SIZE)]
-        items: Vec<MarketBoardItem>,
-        /// Sequence number for this search result.
-        #[brw(pad_before = 4, pad_after = 2)] // empty
-        sequence: u16,
-    },
+    MarketBoardItems(MarketBoardItems),
     EffectResultBasic {
         /// How many actors are covered by this packet.
         count: u32,
@@ -1466,19 +1461,14 @@ pub enum ServerZoneIpcData {
         unk1: u8,
     },
     MarketBoardHistory(MarketBoardHistory),
-    MarketBoardOfferings {
-        unk1: [u8; 44],
-        item_id: u32,
-        #[br(count = 1392)]
-        #[brw(pad_size_to = 1392)]
-        unk2: Vec<u8>,
-        unk3: u8, // TODO: bool,
-        unk4: u8, // TODO: bool
-        #[brw(pad_after = 5)] // not used, padding
-        request_id: u8,
-    },
+    MarketBoardOfferings(MarketBoardOfferings),
     MarketBoardHits {
-        unk1: u32,
+        /// Not always zero.
+        unk1: u8,
+        unk2: u8,
+        unk3: u8,
+        /// Not always zero.
+        unk4: u8,
         /// Sets the "N hits" label in the "Search Results" window for the marketboard.
         hits: u32,
     },

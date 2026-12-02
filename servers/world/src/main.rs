@@ -6,10 +6,10 @@ use axum::Router;
 use axum::routing::get;
 use kawari::common::{
     BasicServiceAccountData, ClientLanguage, ContainerType, DEBUG_COMMAND_TRIGGER, FestivalId,
-    HandlerId, HandlerType, InstanceContentType, ItemOperationKind, LogMessageType, ObjectId,
-    ObjectTypeId, ObjectTypeKind, PlayerStateFlags1, PlayerStateFlags2, PlayerStateFlags3,
-    QuestSpecialFlags, TAB_SHARED_FATE_COUNT, TerritoryIntendedUse, WarpType, calculate_max_level,
-    in_housing_area,
+    HandlerId, HandlerType, ITEM_CONDITION_MAX, InstanceContentType, ItemOperationKind,
+    LogMessageType, ObjectId, ObjectTypeId, ObjectTypeKind, PlayerStateFlags1, PlayerStateFlags2,
+    PlayerStateFlags3, QuestSpecialFlags, TAB_SHARED_FATE_COUNT, TerritoryIntendedUse, WarpType,
+    calculate_max_level, in_housing_area,
 };
 
 use kawari::config::get_config;
@@ -23,9 +23,9 @@ use kawari::ipc::zone::{
     ContentFinderUserAction, CrossRealmListing, CrossRealmListings, DutyFinderSetting,
     DutySupportInformation, EventLogMessage, EventType, FurnitureTranslatedForObserver,
     InventoryActionAck, InventoryActionAckAction, ItemInfo, LinkshellInviteResponse,
-    MarketBoardHistory, MarketBoardHistoryEntry, MarketBoardItem, OnlineStatus, OnlineStatusMask,
-    PlayerSetup, SceneFlags, SearchInfo, SocialListRequestType, TradingAction, TrustContent,
-    TrustInformation,
+    MarketBoardHistory, MarketBoardHistoryEntry, MarketBoardItem, MarketBoardItems,
+    MarketBoardOfferingEntry, MarketBoardOfferings, OnlineStatus, OnlineStatusMask, PlayerSetup,
+    SceneFlags, SearchInfo, SocialListRequestType, TradingAction, TrustContent, TrustInformation,
 };
 
 use kawari::ipc::zone::{
@@ -3154,11 +3154,16 @@ async fn process_packet(
                                 ))
                                 .await;
                         }
-                        ClientZoneIpcData::RequestMarketBoardItems { sequence, .. } => {
+                        ClientZoneIpcData::RequestMarketBoardItems {
+                            sequence1,
+                            sequence2,
+                            ..
+                        } => {
                             // TODO: placeholder, of course
-                            let ipc =
-                                ServerZoneIpcSegment::new(ServerZoneIpcData::MarketBoardItems {
-                                    sequence: *sequence,
+                            let ipc = ServerZoneIpcSegment::new(
+                                ServerZoneIpcData::MarketBoardItems(MarketBoardItems {
+                                    sequence1: *sequence1,
+                                    sequence2: *sequence2,
                                     items: vec![
                                         MarketBoardItem {
                                             item_id: 1659,
@@ -3245,7 +3250,8 @@ async fn process_packet(
                                             count: 1,
                                         },
                                     ],
-                                });
+                                }),
+                            );
                             connection.send_ipc_self(ipc).await;
                         }
                         ClientZoneIpcData::SetFriendGroupIcon(icon_info) => {
@@ -3823,47 +3829,59 @@ async fn process_packet(
                             );
                             connection.send_ipc_self(ipc).await;
                         }
-                        ClientZoneIpcData::UnkMarketBoardRequest1 { item_id, .. } => {
+                        ClientZoneIpcData::ReuqestMarketBoardItem { item_id, .. } => {
                             connection.marketboard_request_item_id = *item_id;
 
                             // Send hits information
                             let ipc =
                                 ServerZoneIpcSegment::new(ServerZoneIpcData::MarketBoardHits {
                                     unk1: 0,
+                                    unk2: 0,
+                                    unk3: 0,
+                                    unk4: 0,
                                     hits: 1,
                                 });
                             connection.send_ipc_self(ipc).await;
 
-                            // Send dummy information so the list is populated and Dalamud self-tests work
+                            // Send dummy information so the list is populated
                             let ipc = ServerZoneIpcSegment::new(
                                 ServerZoneIpcData::MarketBoardHistory(MarketBoardHistory {
                                     item_id: *item_id as u16,
-                                    entries: vec![
-                                        MarketBoardHistoryEntry {
-                                            unk1: 0,
-                                            price: 1,
-                                            timestamp: 0,
-                                            quantity: 1,
-                                            unk3: 0,
-                                            name: "Test Retainer".to_string()
-                                        };
-                                        20
-                                    ],
+                                    entries: vec![MarketBoardHistoryEntry {
+                                        price: 1,
+                                        quantity: 1,
+                                        name: "Test Retainer".to_string(),
+                                        ..Default::default()
+                                    }],
                                 }),
                             );
                             connection.send_ipc_self(ipc).await;
                         }
-                        ClientZoneIpcData::UnkMarketBoardRequest2 { unk1, request_id } => {
-                            tracing::info!("{unk1} {request_id}");
+                        ClientZoneIpcData::RequestMarketBoardOffers {
+                            start_index,
+                            request_id,
+                            ..
+                        } => {
+                            // Dummy data for now
                             let ipc = ServerZoneIpcSegment::new(
-                                ServerZoneIpcData::MarketBoardOfferings {
-                                    unk1: [0; 44],
-                                    item_id: connection.marketboard_request_item_id,
-                                    unk2: Vec::default(),
+                                ServerZoneIpcData::MarketBoardOfferings(MarketBoardOfferings {
                                     request_id: *request_id,
-                                    unk3: 0,
-                                    unk4: 0,
-                                },
+                                    start_index: *start_index,
+                                    entries: vec![MarketBoardOfferingEntry {
+                                        listing_id: fastrand::u64(..),
+                                        retainer_id: fastrand::u64(..),
+                                        unit_price: 1,
+                                        total_tax: 1,
+                                        quantity: 1,
+                                        item_id: connection.marketboard_request_item_id,
+                                        container_index: 1,
+                                        durability: ITEM_CONDITION_MAX,
+                                        name: "Test Retainer".to_string(),
+                                        town: 1,
+                                        ..Default::default()
+                                    }],
+                                    ..Default::default()
+                                }),
                             );
                             connection.send_ipc_self(ipc).await;
                         }

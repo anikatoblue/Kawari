@@ -1208,11 +1208,11 @@ ClientZoneIpcType:
   comment: Sent when opening up the Duty Finder.
   opcode: 423
   size: 8
-- name: UnkMarketBoardRequest1
+- name: ReuqestMarketBoardItem
   comment: Sent when requesting an item's offers I think?
   opcode: 237
   size: 8
-- name: UnkMarketBoardRequest2
+- name: RequestMarketBoardOffers
   comment: Sent when requesting an item's offers too I think?
   opcode: 205
   size: 8

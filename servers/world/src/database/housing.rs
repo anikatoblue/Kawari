@@ -189,10 +189,12 @@ impl WorldDatabase {
 
         let the_id = i64::from(the_house_id);
         let the_owner = for_owner_id as i64;
+        let the_appeal_tags = serde_json::to_string(&[HousingAppealTag::None; 3]).unwrap();
+
         let the_house = models::House {
             house_id: the_id,
             owner_id: the_owner,
-            appeal_tags: "[0,0,0]".to_string(),
+            appeal_tags: the_appeal_tags,
             ..Default::default()
         };
 
@@ -349,13 +351,9 @@ impl WorldDatabase {
     /// Returns the appeal tags for this estate.
     pub fn find_appeal_tags(&mut self, for_house_id: HouseId) -> [HousingAppealTag; 3] {
         let house_details = self.find_house(for_house_id).unwrap_or_default();
-        let tags_as_u8s: [u8; 3] =
+        let tags: [HousingAppealTag; 3] =
             serde_json::from_str(&house_details.appeal_tags).unwrap_or_default();
 
-        [
-            HousingAppealTag::from_repr(tags_as_u8s[0] as usize).unwrap_or_default(),
-            HousingAppealTag::from_repr(tags_as_u8s[1] as usize).unwrap_or_default(),
-            HousingAppealTag::from_repr(tags_as_u8s[2] as usize).unwrap_or_default(),
-        ]
+        tags
     }
 }

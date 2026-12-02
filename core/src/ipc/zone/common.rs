@@ -1,6 +1,9 @@
 use binrw::binrw;
 use strum_macros::FromRepr;
 
+#[cfg(feature = "server")]
+use serde_derive::{Deserialize, Serialize};
+
 #[binrw]
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct StrategyBoard {
@@ -52,8 +55,10 @@ pub enum FellowshipActivityTag {
 
 /// Represents housing appeal tags that players can set for their owned housing.
 #[binrw]
+#[repr(u8)]
 #[brw(repr = u8)]
 #[derive(Clone, Copy, Debug, Default, FromRepr)]
+#[cfg_attr(feature = "server", derive(Deserialize, Serialize))]
 pub enum HousingAppealTag {
     #[default]
     None = 0,

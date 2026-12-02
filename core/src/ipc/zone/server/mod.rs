@@ -687,12 +687,9 @@ pub enum ServerZoneIpcData {
         /// Unknown, possibly a result value. Observed as 1.
         unk: u32,
     },
-    BeginStrategyBoardSession {
-        /// All of these unknowns are possibly booleans or bitflags. See zone_connection/social.rs::received_strategy_board.
-        unk1: u32,
-        unk2: u32,
-        #[brw(pad_after = 4)] // Seems to be empty/always zeroes
-        unk3: u32,
+    ContentRouletteBonuses {
+        #[brw(pad_after = 5)] // empty
+        bonuses: [u8; 11],
     },
     StrategyBoard {
         /// The content id of the sending player.

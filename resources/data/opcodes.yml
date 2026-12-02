@@ -443,7 +443,7 @@ ServerZoneIpcType:
   comment: Initialize the packet obfuscation system.
   opcode: 441
   size: 16
-- name: BeginStrategyBoardSession
+- name: ContentRouletteBonuses
   comment: A client starts a strategy board sharing session with their party.
   opcode: 650
   size: 16

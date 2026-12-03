@@ -2372,7 +2372,7 @@ pub async fn server_main_loop(
                         actor.get_common_spawn_mut().level = level;
                         actor.get_common_spawn_mut().max_health_points = new_parameters.hp;
                         actor.get_common_spawn_mut().max_resource_points = new_parameters.mp as u16;
-                        actor.get_common_spawn_mut().class_job = class_job;
+                        actor.get_common_spawn_mut().classjob_id = class_job;
 
                         if let NetworkedActor::Player { parameters, .. } = actor {
                             *parameters = new_parameters.clone();

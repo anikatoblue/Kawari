@@ -634,7 +634,7 @@ pub fn execute_action(
                         health_points: common_spawn.health_points,
                         max_health_points: common_spawn.max_health_points,
                         resource_points: common_spawn.resource_points,
-                        classjob_id: common_spawn.class_job,
+                        classjob_id: common_spawn.classjob_id,
                         entry_count: num_self_entries,
                         statuses: self_entries,
                         ..Default::default()
@@ -672,7 +672,7 @@ pub fn execute_action(
                         health_points: common_spawn.health_points,
                         max_health_points: common_spawn.max_health_points,
                         resource_points: common_spawn.resource_points,
-                        classjob_id: common_spawn.class_job,
+                        classjob_id: common_spawn.classjob_id,
                         entry_count: num_target_entries,
                         statuses: target_entries,
                         ..Default::default()

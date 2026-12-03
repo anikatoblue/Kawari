@@ -259,7 +259,7 @@ pub struct CommonSpawn {
     /// The level of this character.
     pub level: u8,
     /// See ClassJob Excel sheet.
-    pub class_job: u8,
+    pub classjob_id: u8,
     /// Controls the animation of this character.
     pub event_state: EventState,
     /// Whether this object is initially hidden or not.

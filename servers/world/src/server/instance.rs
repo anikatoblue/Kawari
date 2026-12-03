@@ -437,7 +437,7 @@ impl Instance {
 
         // TODO: does classjob/tribe even apply to NPCs?
         let modifiers = game_data
-            .get_class_job_modifiers(spawn.common.class_job as u32)
+            .get_class_job_modifiers(spawn.common.classjob_id as u32)
             .expect("Failed to read param grow");
 
         let tribe_row = game_data
@@ -451,7 +451,7 @@ impl Instance {
             .expect("Failed to read param grow");
 
         let primary_stat = game_data
-            .get_job_primary_stat(spawn.common.class_job as u16)
+            .get_job_primary_stat(spawn.common.classjob_id as u16)
             .unwrap_or(1);
 
         let mut parameters = BaseParameters::default();

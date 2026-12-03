@@ -713,10 +713,7 @@ async fn process_packet(
                                             .chara_make
                                             .guardian
                                             as u8,
-                                        current_classjob_id: connection
-                                            .player_data
-                                            .classjob
-                                            .current_class
+                                        classjob_id: connection.player_data.classjob.current_class
                                             as u8,
                                         first_class: connection.player_data.classjob.first_class
                                             as u8,

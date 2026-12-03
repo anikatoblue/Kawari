@@ -819,6 +819,10 @@ ServerZoneIpcType:
   comment: Sent after buying an item from the market board.
   opcode: 363
   size: 16
+- name: UnkTripleTriad
+  comment: Seen during the Triple Triad match.
+  opcode: 319
+  size: 40
 ClientZoneIpcType:
 - name: InitRequest
   comment: Sent by the client when they successfully initialize with the server, and they need several bits of information (e.g. what zone to load.)

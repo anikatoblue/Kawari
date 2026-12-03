@@ -512,7 +512,7 @@ impl LuaPlayer {
         self.queued_tasks.push(LuaTask::FinishCastingGlamour {});
     }
 
-    fn resume_event(&mut self, scene: u16, resume_id: u8, params: Vec<u32>) {
+    pub fn resume_event(&mut self, scene: u16, resume_id: u8, params: Vec<u32>) {
         self.queued_tasks.push(LuaTask::ResumeEvent {
             scene,
             resume_id,

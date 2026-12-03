@@ -12,7 +12,8 @@ use crate::{
     ContentEventHandler, CraftingEventHandler, FateEventHandler, FishingEventHandler, GameData,
     GatheringEventHandler, GimmickAccessorEventHandler, GimmickBillEventHandler,
     GimmickRectEventHandler, InclusionShopEventHandler, LuaEventHandler, PlacardEventHandler,
-    ShopEventHandler, SpecialShopEventHandler, WorldDatabase, ZoneConnection,
+    ShopEventHandler, SpecialShopEventHandler, TripleTriadEventHandler, WorldDatabase,
+    ZoneConnection,
 };
 
 use super::lua::LuaPlayer;
@@ -270,6 +271,7 @@ pub fn dispatch_event(
         HandlerType::Fate => Some(Box::new(FateEventHandler {
             fate_id: *connection.fate_motivation_npcs.get(&actor_id).unwrap(),
         })),
+        HandlerType::TripleTriad => Some(Box::new(TripleTriadEventHandler::new())),
         _ => None,
     }
 }

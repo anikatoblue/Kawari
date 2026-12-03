@@ -4,6 +4,7 @@ use std::time::{Instant, SystemTime};
 
 use axum::Router;
 use axum::routing::get;
+use icarus::TripleTriad::TripleTriadSheet;
 use kawari::common::{
     BasicServiceAccountData, ClientLanguage, ContainerType, DEBUG_COMMAND_TRIGGER, FestivalId,
     HandlerId, HandlerType, ITEM_CONDITION_MAX, InstanceContentType, ItemOperationKind,
@@ -1837,6 +1838,44 @@ async fn process_packet(
                                     ward_index,
                                 } => {
                                     connection.send_housing_ward_info(zone_id, ward_index).await;
+                                }
+                                ClientTriggerCommand::TripleTriadChallenge { triple_triad_id } => {
+                                    let handler_id = HandlerId::new(
+                                        HandlerType::TripleTriad,
+                                        (triple_triad_id - TripleTriadSheet::STARTING_ROW) as u16,
+                                    );
+                                    connection
+                                        .start_event(
+                                            ObjectTypeId {
+                                                object_id: connection
+                                                    .player_data
+                                                    .character
+                                                    .actor_id,
+                                                object_type: ObjectTypeKind::None,
+                                            },
+                                            handler_id,
+                                            EventType::TableGame,
+                                            0,
+                                            events,
+                                            lua_player,
+                                        )
+                                        .await;
+
+                                    let event = &events.last().unwrap().1;
+
+                                    // TODO: play greeting
+
+                                    connection
+                                        .event_scene(
+                                            event,
+                                            0,
+                                            SceneFlags::HIDE_HOTBAR
+                                                | SceneFlags::INVINCIBLE
+                                                | SceneFlags::LOCK_HUD
+                                                | SceneFlags::LOCK_HOTBAR,
+                                            vec![1, 1090519040, 1, 2257767, 4128768],
+                                        )
+                                        .await;
                                 }
                                 _ => {
                                     // inform the server of our trigger, it will handle sending it to other clients

@@ -1499,6 +1499,10 @@ pub enum ServerZoneIpcData {
         land_data: crate::common::LandData,
     },
     BoughtMarketBoardItem(BoughtMarketBoardItem),
+    UnkTripleTriad {
+        handler_id: HandlerId,
+        unk1: [u8; 36],
+    },
 }
 
 #[cfg(test)]

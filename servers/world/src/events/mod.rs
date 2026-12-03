@@ -30,3 +30,6 @@ pub use fate::*;
 
 mod placard;
 pub use placard::*;
+
+mod triple_triad;
+pub use triple_triad::*;

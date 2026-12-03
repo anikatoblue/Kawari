@@ -341,7 +341,8 @@ pub enum ClientTriggerCommand {
     /// When a player requests an NPC (or player?) to a Triple Triad match.
     #[brw(magic = 815u32)]
     TripleTriadChallenge {
-        actor_id: ObjectId, // probably
+        /// Index into the TripleTriad Excel sheet.
+        triple_triad_id: u32,
     },
 
     /// When a player requests to abandon their instanced content.

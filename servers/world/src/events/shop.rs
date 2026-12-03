@@ -353,6 +353,17 @@ impl ShopEventHandler {
 
 #[async_trait]
 impl EventHandler for ShopEventHandler {
+    // Some shops are opened when the client selects certain UI menu items (e.g., the "Purchase Construction Permit" option in the Housing submenus).
+    async fn on_ui_opened(
+        &self,
+        event: &Event,
+        target_id: ObjectTypeId,
+        player: &mut LuaPlayer,
+        connection: &mut ZoneConnection,
+    ) {
+        self.on_talk(event, target_id, player, connection).await;
+    }
+
     async fn on_talk(
         &self,
         _event: &Event,

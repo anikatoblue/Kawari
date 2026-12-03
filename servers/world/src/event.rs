@@ -33,6 +33,15 @@ pub struct Event {
 #[allow(unused)]
 #[async_trait]
 pub trait EventHandler: std::fmt::Debug + Send + Sync {
+    async fn on_ui_opened(
+        &self,
+        event: &Event,
+        target_id: ObjectTypeId,
+        player: &mut LuaPlayer,
+        connection: &mut ZoneConnection,
+    ) {
+    }
+
     async fn on_enter_territory(&self, event: &Event, player: &mut LuaPlayer) {}
 
     async fn on_enter_trigger(&self, event: &Event, player: &mut LuaPlayer, arg: u32) {}

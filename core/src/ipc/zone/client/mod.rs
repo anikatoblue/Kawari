@@ -692,6 +692,12 @@ pub enum ClientZoneIpcData {
         unk3: u32,
         unk4: [u8; 12],
     },
+    StartUIEvent {
+        /// The event handler id.
+        handler_id: HandlerId,
+        /// The event arg for the upcoming scene.
+        event_arg: u32,
+    },
 }
 
 #[cfg(test)]

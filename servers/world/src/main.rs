@@ -3992,6 +3992,41 @@ async fn process_packet(
                                 connection.send_ipc_self(ipc).await;
                             }
                         }
+                        ClientZoneIpcData::StartUIEvent {
+                            handler_id,
+                            event_arg,
+                        } => {
+                            // The player is the target of this event.
+                            let actor_id = ObjectTypeId {
+                                object_id: connection.player_data.character.actor_id,
+                                object_type: ObjectTypeKind::None,
+                            };
+
+                            if connection
+                                .start_event(
+                                    actor_id,
+                                    *handler_id,
+                                    EventType::UI,
+                                    *event_arg,
+                                    events,
+                                    lua_player,
+                                )
+                                .await
+                            {
+                                // begin on_ui_opened function if it exists
+                                if let Some(event) = events.last_mut() {
+                                    event
+                                        .0
+                                        .on_ui_opened(
+                                            &event.1,
+                                            actor_id,
+                                            lua_player,
+                                            &mut *connection,
+                                        )
+                                        .await;
+                                }
+                            }
+                        }
                         ClientZoneIpcData::Unknown { unk } => {
                             tracing::warn!(
                                 "Unknown Zone packet {:?} recieved ({} bytes)",

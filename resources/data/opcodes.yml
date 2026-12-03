@@ -1240,6 +1240,10 @@ ClientZoneIpcType:
   comment: Sent when buying an item from the marketboard.
   opcode: 337
   size: 40
+- name: StartUIEvent
+  comment: Sent when the client selects certain UI options (e.g., the 'Purchase Construction Permit' option in Housing submenus).
+  opcode: 669
+  size: 8
 ServerLobbyIpcType:
 - name: NackReply
   comment: Sent by the server to indicate an lobby error occured.

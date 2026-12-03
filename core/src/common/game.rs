@@ -105,6 +105,7 @@ pub fn should_respawn_mobs(intended_use: TerritoryIntendedUse) -> bool {
 
 #[binrw]
 #[brw(repr(u32))]
+#[repr(u32)]
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum DistanceRange {
     Normal = 0x0,
@@ -214,6 +215,7 @@ impl std::fmt::Debug for MoveAnimationType {
 /// The client sends this to inform the server about its player's current state when moving around.
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MoveAnimationState {
     #[default]
@@ -232,6 +234,7 @@ pub enum MoveAnimationState {
 /// The client sends this to inform the server about its player's current state when jumping.
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum JumpState {
     /// The player is descending back to the ground, or isn't jumping at all.
@@ -599,6 +602,7 @@ impl diesel::deserialize::FromSql<diesel::sql_types::Integer, diesel::sqlite::Sq
 // NOTE: When adding a new container type, make sure to add it to InventoryIterator!
 #[binrw]
 #[brw(repr = u16)]
+#[repr(u16)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Display, Deserialize, Serialize)]
 pub enum ContainerType {
     #[default]
@@ -1230,6 +1234,7 @@ impl From<i64> for HouseId {
 /// See <https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/HousingManager.cs>
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default)]
 pub enum EstateType {
     #[default]
@@ -1247,6 +1252,7 @@ pub enum EstateType {
 /// See <https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Housing/OutdoorTerritory.cs>
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum PlotState {
     None = 0,
@@ -1260,6 +1266,7 @@ pub enum PlotState {
 /// See <https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/HousingManager.cs>
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum PlotOwnerType {
     FreeCompany = 0,
@@ -1413,6 +1420,7 @@ impl std::fmt::Debug for DeepDungeonRoomFlag {
 /// See <https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Fate/FateContext.cs>.
 #[binrw]
 #[brw(repr = u32)]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum FateState {
     #[default]
@@ -1650,6 +1658,7 @@ impl std::fmt::Debug for QuestSpecialFlags {
 /// See <https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/UI/WarpInfo.cs>.
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, Default)]
 pub enum WarpType {
     /// Instantaneously change to this position.

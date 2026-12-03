@@ -58,6 +58,7 @@ use crate::packet::IpcSegment;
 
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum ContentFinderUserAction {
     /// Accepted the duty.

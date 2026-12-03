@@ -1060,7 +1060,7 @@ impl UserData for LuaPlayer {
             Ok(())
         });
         methods.add_method_mut("set_grand_company", |_, this, company: u8| {
-            this.set_grand_company(GrandCompany::from_repr(company as usize).unwrap_or_default());
+            this.set_grand_company(GrandCompany::from_repr(company).unwrap_or_default());
             Ok(())
         });
         methods.add_method_mut("set_grand_company_rank", |_, this, rank: u8| {

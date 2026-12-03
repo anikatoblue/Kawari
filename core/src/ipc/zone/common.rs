@@ -25,6 +25,7 @@ pub struct StrategyBoardUpdate {
 /// Represents circle/Fellowship activity tags that players set for Fellowships they've created, or tags that can be used to search for Fellowships to join.
 #[binrw]
 #[brw(repr = u16)]
+#[repr(u16)]
 #[derive(Clone, Debug, Default)]
 pub enum FellowshipActivityTag {
     #[default]
@@ -107,6 +108,7 @@ pub enum PlotSize {
 /// FCFS hasn't been used since the addition of Empyreum in 6.0.
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PurchaseType {
     #[default]
@@ -121,6 +123,7 @@ pub enum PurchaseType {
 /// Represents the allowed type of tenant for a specific plot or entire ward.
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TenantType {
     #[default]
@@ -134,6 +137,7 @@ pub enum TenantType {
 /// Represents the type of bid the player made on a specific plot during the *current* lottery cycle.
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PlotLottoBidType {
     #[default]
@@ -147,6 +151,7 @@ pub enum PlotLottoBidType {
 /// Represents the result of the bid the player placed on a specific plot during the *current* lottery cycle.
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PlotLottoResult {
     #[default]
@@ -165,6 +170,7 @@ pub enum PlotLottoResult {
 /// Represents the availability of a specific plot during the *current* lottery cycle.
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AvailabilityType {
     /// Plot does not participate in current lottery cycle.

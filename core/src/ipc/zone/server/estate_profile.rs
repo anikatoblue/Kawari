@@ -8,6 +8,7 @@ use crate::{
 /// The icon to be displayed by the EstateProfile.
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default)]
 pub enum EstateProfileIcon {
     /// Yellow house icon. No visitors are allowed.

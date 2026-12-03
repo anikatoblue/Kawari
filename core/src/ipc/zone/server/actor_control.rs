@@ -12,6 +12,7 @@ use crate::{
 
 #[binrw]
 #[brw(repr = u32)]
+#[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum BaseStat {
     Health = 1,

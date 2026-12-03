@@ -13,6 +13,7 @@ use super::StatusEffect;
 
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum PlayerSubKind {
     /// Used for players.
@@ -23,6 +24,7 @@ pub enum PlayerSubKind {
 // See https://github.com/Caraxi/Dalamud/blob/e6017f96c09b8cde20e02371914ec25cfa989ef7/Dalamud/Game/ClientState/Objects/Enums/BattleNpcSubKind.cs#L6
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum BattleNpcSubKind {
     #[default]

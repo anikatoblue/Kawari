@@ -98,6 +98,7 @@ pub struct WardMapInfo {
 /// See <https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/Housing/OutdoorTerritory.cs>
 #[binrw]
 #[brw(repr = u8)]
+#[repr(u8)]
 #[derive(Clone, Copy, Debug, Default)]
 pub enum ApartmentBuildingState {
     #[default]

@@ -51,6 +51,7 @@ use icarus::PlaceName::PlaceNameSheet;
 use icarus::PreHandler::PreHandlerSheet;
 use icarus::PublicContent::PublicContentSheet;
 use icarus::Quest::QuestSheet;
+use icarus::Race::RaceSheet;
 use icarus::Recipe::RecipeSheet;
 use icarus::SpecialShop::SpecialShopSheet;
 use icarus::SwitchTalkVariation::{SwitchTalkVariationRow, SwitchTalkVariationSheet};
@@ -64,6 +65,7 @@ use icarus::{Tribe::TribeSheet, Warp::WarpSheet};
 use kawari::ipc::zone::{CommonSpawn, DamageElement};
 use parking_lot::Mutex;
 use physis::equipment::EquipSlotCategory;
+use physis::excel::Sheet;
 use physis::layer::WardDivision;
 use physis::race::{Gender, Race, Tribe};
 use physis::resource::{Resource, ResourceResolver, SqPackResource, UnpackedResource};
@@ -85,8 +87,6 @@ use crate::InstanceQuery;
 #[derive(Debug, Clone, Default)]
 pub struct GameData {
     pub resource: ResourceResolver,
-
-    // Remember to keep frequently accessed or large sheets here, until we have a better caching solution.
     pub item_sheet: ItemSheet,
     pub classjob_exp_indexes: Vec<i8>,
     pub weather_rate_sheet: WeatherRateSheet,
@@ -147,9 +147,10 @@ pub struct GameData {
     pub aetheryte_sheet: AetheryteSheet,
     pub housing_aethernet_sheet: HousingAethernetSheet,
     pub warp_logic_sheet: WarpLogicSheet,
-
     pub gimmick_rect_lookup: HashMap<u32, u32>,
     pub fate_event_range_lookup: HashMap<u32, u32>,
+    pub classjob_category_sheet: Sheet,
+    pub race_sheet: RaceSheet,
 }
 
 /// Struct detailing various information about an item, pulled from the Items sheet.
@@ -384,15 +385,11 @@ impl GameData {
         load_sheet!(AetheryteSheet, aetheryte_sheet);
         load_sheet!(HousingAethernetSheet, housing_aethernet_sheet);
         load_sheet!(WarpLogicSheet, warp_logic_sheet);
+        load_sheet!(RaceSheet, race_sheet);
 
         let _ = set.join_all().await;
 
         let mut game_data = Arc::try_unwrap(game_data_mutex).unwrap().into_inner();
-        game_data.resource = setup_resource(
-            &game_path,
-            &config.filesystem.unpack_path.clone(),
-            &config.filesystem.additional_search_paths,
-        );
 
         for (_, row) in game_data.classjob_sheet.into_iter().flatten_subrows() {
             game_data.classjob_exp_indexes.push(row.ExpArrayIndex);
@@ -405,6 +402,20 @@ impl GameData {
         for (id, row) in game_data.fate_sheet.into_iter().flatten_subrows() {
             game_data.fate_event_range_lookup.insert(row.Location, id);
         }
+
+        game_data.resource = setup_resource(
+            &game_path,
+            &config.filesystem.unpack_path.clone(),
+            &config.filesystem.additional_search_paths,
+        );
+        let exh = game_data
+            .resource
+            .read_excel_sheet_header("ClassJobCategory")
+            .unwrap();
+        game_data.classjob_category_sheet = game_data
+            .resource
+            .read_excel_sheet(&exh, "ClassJobCategory", config.world.language())
+            .unwrap();
 
         game_data
     }
@@ -1028,19 +1039,11 @@ impl GameData {
 
     /// Returns the list of applicable classjob IDs based on the ClassJobCategory.
     pub fn get_applicable_classjobs(&mut self, classjob_category_id: u16) -> Vec<u8> {
-        let config = get_config();
-
-        let exh = self
-            .resource
-            .read_excel_sheet_header("ClassJobCategory")
-            .unwrap();
-        let sheet = self
-            .resource
-            .read_excel_sheet(&exh, "ClassJobCategory", config.world.language())
-            .unwrap();
-
         let mut classjobs = Vec::new();
-        let row = sheet.row(classjob_category_id as u32).unwrap();
+        let row = self
+            .classjob_category_sheet
+            .row(classjob_category_id as u32)
+            .unwrap();
 
         let applicable_classes = &row.columns[1..]; // First column is the label e.g. "Disciple of War"
         for (i, applicable) in applicable_classes.iter().enumerate() {

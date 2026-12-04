@@ -360,6 +360,25 @@ impl ZoneConnection {
                     })
                     .await;
                 }
+                LuaTask::UnlockMountAll => {
+                    let mounts = self.game_data.lock().get_all_mounts();
+                    let max_order = self.player_data.unlock.mounts.data.len() as u32 * 8;
+
+                    for (id, order) in mounts {
+                        let order = order as u32;
+                        if order >= max_order || self.player_data.unlock.mounts.contains(order) {
+                            continue;
+                        }
+
+                        self.player_data.unlock.mounts.set(order);
+                        self.actor_control_self(ActorControlCategory::ToggleMountUnlock {
+                            order,
+                            id,
+                            unlocked: true,
+                        })
+                        .await;
+                    }
+                }
                 LuaTask::ToggleGlassesStyle { id } => {
                     self.toggle_glasses_style(*id).await;
                 }

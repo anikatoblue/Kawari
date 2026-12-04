@@ -1361,6 +1361,16 @@ impl GameData {
         None
     }
 
+    /// Returns the (mount ID, unlock order) of every real mount in the Mount sheet.
+    pub fn get_all_mounts(&mut self) -> Vec<(u32, i16)> {
+        self.mount_sheet
+            .into_iter()
+            .flatten_subrows()
+            .filter(|(id, row)| *id != 0 && row.Order >= 0 && !row.Singular.to_string().is_empty())
+            .map(|(id, row)| (id, row.Order))
+            .collect()
+    }
+
     /// Returns the list of battalions that should be considered an enemy to this battalion.
     pub fn get_battalion_enemies(&mut self, battalion_id: u32) -> Vec<bool> {
         self.battalion_sheet

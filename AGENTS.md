@@ -57,7 +57,7 @@ Commands below are updated as they become verified.
 - **Confirmed:** The repository was clean before branch replacement.
 - **Confirmed:** The active tree is the pinned Kawari source plus the Docker deployment files.
 - **Confirmed:** Kawari's committed constants match the installed 7.58h1 client versions.
-- **Confirmed:** `CI=1 cargo test --locked` passed the workspace suite during the 7.58h1 Docker build (72 core, 1 lobby, 4 login, 1 patch, and 33 world tests; no failures). `CI=1` matches upstream CI and skips tests that need game data, which is not available at image build time.
+- **Confirmed:** `CI=1 cargo test --locked` passed the workspace suite during the 7.58h1 Docker build (72 core, 1 lobby, 4 login, 1 patch, and 34 world tests; no failures). `CI=1` matches upstream CI and skips tests that need game data, which is not available at image build time.
 - **Confirmed:** The pinned Oodle archive SHA-256 is `6f1faacc3064c4db4e3cd772cd9ae6ef29d65df3f36744d59555e2b8b44bb3a4`.
 - **Confirmed:** `cargo build --locked --release --features oodle` completed with Rust 1.100.1 during the 7.58h1 image build.
 - **Confirmed:** `docker compose config --quiet` and `docker compose build --no-cache server` completed successfully.
@@ -68,7 +68,9 @@ Commands below are updated as they become verified.
 - **Confirmed:** The initial Oodle loader failure was corrected by linking the packaged `liboodle-network-shared.so` under the exact name expected by the child processes; the clean restart has no unresolved server-side failure.
 - **Confirmed:** The elevated hosts install/status/remove cycle succeeded, flushed DNS, removed the managed block, and restored the original hosts file byte-for-byte.
 - **Confirmed:** The destructive reset helper was tested against test-only databases with no user account or character. The deleted test state is not recoverable, and a subsequent `./scripts/start.ps1 -NoBuild` created a fresh healthy volume and migrations.
-- **Pending:** Astra login, character creation/selection, world entry, movement, 60-second stability, and clean logout.
+- **Confirmed:** Astra login and character creation work on 7.58h1 with the official Astra Windows CI build of commit `0c588a5`.
+- **Confirmed:** Upstream commit `0c9c87f7` (warp refactor) broke quest scripts that pass `player.position` to `WarpBuilder:with_position`, causing a black loading screen after the second starting-city quest cutscene. `with_position` now also accepts `Position` userdata (`test_build_position_userdata`).
+- **Pending:** Re-test the second starting-city quest after the warp fix, 60-second stability, and clean logout.
 - **Pending reproduction:** Start with `./scripts/start.ps1`, install hosts with elevated `./scripts/hosts.ps1 -Action Install`, open `http://ffxiv.localhost:21062/setup`, register a disposable account, download the server configuration in an experimental Windows Astra build, and launch the installed client. Record any panic, disconnect, or unknown/wrong opcode from `docker compose logs --no-color server` as a failed milestone.
 
 ## Security and Repository Hygiene

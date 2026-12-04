@@ -74,6 +74,7 @@ pub enum LuaTask {
     ToggleMount {
         id: u32,
     },
+    UnlockMountAll,
     ToggleGlassesStyle {
         id: u32,
     },

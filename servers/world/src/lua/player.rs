@@ -240,6 +240,10 @@ impl LuaPlayer {
         self.queued_tasks.push(LuaTask::ToggleMount { id });
     }
 
+    fn unlock_mount_all(&mut self) {
+        self.queued_tasks.push(LuaTask::UnlockMountAll {});
+    }
+
     fn toggle_glasses_style(&mut self, id: u32) {
         self.queued_tasks.push(LuaTask::ToggleGlassesStyle { id });
     }
@@ -751,6 +755,10 @@ impl UserData for LuaPlayer {
         );
         methods.add_method_mut("toggle_mount", |_, this, id: u32| {
             this.toggle_mount(id);
+            Ok(())
+        });
+        methods.add_method_mut("unlock_mount_all", |_, this, _: ()| {
+            this.unlock_mount_all();
             Ok(())
         });
         methods.add_method_mut("toggle_glasses_style", |_, this, id: u32| {

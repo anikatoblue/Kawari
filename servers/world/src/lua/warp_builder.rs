@@ -90,7 +90,12 @@ impl UserData for WarpBuilder {
             Ok(())
         });
         methods.add_method_mut("with_position", |lua, this, position: Value| {
-            this.position = Some(lua.from_value(position)?);
+            // Accept both a plain { x, y, z } table and a Position userdata
+            // (e.g. `player.position`), which quest scripts pass directly.
+            this.position = Some(match &position {
+                Value::UserData(ud) => *ud.borrow::<Position>()?,
+                _ => lua.from_value(position)?,
+            });
             Ok(())
         });
         methods.add_method_mut("with_rotation", |_, this, rotation: f32| {
@@ -194,6 +199,37 @@ mod tests {
                 player_visibility: PlayerVisibility::Keep,
                 fade_out_length: 1,
                 flags: PrepareZoningFlag::default()
+            },
+        );
+    }
+
+    #[test]
+    fn test_build_position_userdata() {
+        // Quest scripts pass `player.position` (a Position userdata) directly.
+        let lua = KawariLua::new();
+        lua.0
+            .globals()
+            .set("old_position", Position(Vec3A::from_array([1.0, 2.0, 3.0])))
+            .unwrap();
+
+        assert_eq!(
+            lua.0
+                .load(
+                    r#"local builder = WarpBuilder()
+                       builder:with_position(old_position)
+                       builder:to_territory_type(132)
+                       return builder"#
+                )
+                .call::<WarpBuilder>(())
+                .unwrap()
+                .build()
+                .target,
+            WarpTarget::TerritoryType {
+                territory_type_id: 132,
+                location: TerritoryTypeLocation::PositionRotation {
+                    position: Some(Position(Vec3A::from_array([1.0, 2.0, 3.0]))),
+                    rotation: None,
+                }
             },
         );
     }

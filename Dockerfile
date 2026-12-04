@@ -30,7 +30,9 @@ RUN curl --fail --location --silent --show-error \
 
 COPY . .
 
-RUN cargo test --locked
+# Game data is not available at build time; CI=1 makes Kawari skip the
+# tests that need it, matching upstream's own CI.
+RUN CI=1 cargo test --locked
 RUN cargo build --locked --release --features oodle
 
 FROM debian:bookworm-slim AS runtime

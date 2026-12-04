@@ -35,7 +35,7 @@
 
 Commands below are updated as they become verified.
 
-- **Confirmed build:** `docker compose build --no-cache server`
+- **Confirmed build:** `docker compose build server`
 - **Confirmed start:** `./scripts/start.ps1` (or `./scripts/start.ps1 -NoBuild` after a successful build).
 - **Confirmed status:** `docker compose ps`.
 - **Confirmed logs:** `docker compose logs --no-color server`.
@@ -57,12 +57,12 @@ Commands below are updated as they become verified.
 - **Confirmed:** The repository was clean before branch replacement.
 - **Confirmed:** The active tree is the pinned Kawari source plus the Docker deployment files.
 - **Confirmed:** Kawari's committed constants match the installed 7.58h1 client versions.
-- **Confirmed:** `cargo test --locked` passed the complete workspace suite during the clean Docker build (70 core, 1 lobby, 4 login, 1 patch, and 23 world tests; no failures).
+- **Confirmed:** `CI=1 cargo test --locked` passed the workspace suite during the 7.58h1 Docker build (72 core, 1 lobby, 4 login, 1 patch, and 33 world tests; no failures). `CI=1` matches upstream CI and skips tests that need game data, which is not available at image build time.
 - **Confirmed:** The pinned Oodle archive SHA-256 is `6f1faacc3064c4db4e3cd772cd9ae6ef29d65df3f36744d59555e2b8b44bb3a4`.
-- **Confirmed:** `cargo build --locked --release --features oodle` completed with Rust 1.98.0 during the clean image build.
+- **Confirmed:** `cargo build --locked --release --features oodle` completed with Rust 1.100.1 during the 7.58h1 image build.
 - **Confirmed:** `docker compose config --quiet` and `docker compose build --no-cache server` completed successfully.
 - **Confirmed:** The container runs as UID/GID 10001 with a read-only root filesystem, no new privileges, a writable state volume, and a read-only `/game` mount.
-- **Confirmed:** All eight supervisor children start without panic. Docker reaches `healthy`, and `http://127.0.0.1:21064/healthcheck` returns HTTP 200 with body `1`.
+- **Confirmed:** On 7.58h1, all seven supervisor children start without panic and `scripts/preflight.ps1` passes against the installed client. Docker reaches `healthy`, and `http://127.0.0.1:21064/healthcheck` returns HTTP 200 with body `1`.
 - **Confirmed:** The web root, setup, login, and registration pages return HTTP 200 on their configured ports.
 - **Confirmed:** `login.db` and `world.db` were created as valid SQLite databases. Both retained byte-identical SHA-256 values through a complete helper-driven Compose down/up cycle.
 - **Confirmed:** The initial Oodle loader failure was corrected by linking the packaged `liboodle-network-shared.so` under the exact name expected by the child processes; the clean restart has no unresolved server-side failure.

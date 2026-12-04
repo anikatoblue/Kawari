@@ -194,10 +194,7 @@ impl WorldServer {
     /// Removes instances without players in them, which wastes resources.
     fn cleanup_dead_instances(&mut self) {
         self.instances.retain(|instance| {
-            matches!(
-                instance.generate_navmesh,
-                NavmeshGenerationStep::None | NavmeshGenerationStep::Needed(..)
-            ) && instance
+            instance
                 .actors
                 .iter()
                 .any(|x| matches!(x.1, NetworkedActor::Player { .. }))
@@ -711,7 +708,9 @@ fn server_logic_tick(
                     }
                 }
                 NavmeshGenerationStep::Started(nvm_path) => {
-                    if let Ok(nvm_bytes) = std::fs::read(nvm_path) {
+                    if std::fs::exists(nvm_path).unwrap_or_default()
+                        && let Ok(nvm_bytes) = std::fs::read(nvm_path)
+                    {
                         if let Some(navmesh) = Navmesh::from_existing(&nvm_bytes) {
                             instance.navmesh = navmesh;
 

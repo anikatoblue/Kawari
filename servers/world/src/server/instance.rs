@@ -216,10 +216,6 @@ impl Instance {
             } else if config.world.generate_navmesh {
                 instance.generate_navmesh =
                     NavmeshGenerationStep::Needed(nvm_path.to_str().unwrap().to_string());
-            } else {
-                tracing::warn!(
-                    "Failed to read {nvm_path:?}, monsters will not function correctly!"
-                );
             }
         }
 

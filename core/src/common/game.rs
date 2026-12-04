@@ -1659,47 +1659,101 @@ impl std::fmt::Debug for QuestSpecialFlags {
 #[binrw]
 #[brw(repr = u8)]
 #[repr(u8)]
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    Display,
+    FromRepr,
+    Deserialize,
+    Serialize,
+    EnumIter,
+    EnumString,
+    PartialEq,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum WarpType {
     /// Instantaneously change to this position.
-    #[default]
     None = 0,
-    /// `WARP_TYPE_NORMAL` from Lua.
+    /// `WARP_TYPE_NORMAL` from Lua. Used when entering houses.
+    #[default]
     Normal = 1,
     /// Unknown, needs a better name but fades out the screen.
     Unk2 = 2,
+    /// Seen while walking through ExitRanges between zones.
     Translate = 3,
+    /// Used by the Teleport action.
     Teleport = 4,
-    Unk5 = 5,
+    /// Revived by others.
+    Revive = 5,
+    /// Unknown.
     Unk6 = 6,
+    /// Used by the Return action.
     Return = 7,
+    /// Revived by resurrection (returning to the homepoint I guess?)
     Resurrection = 8,
-    /// `WARP_TYPE_RENTAL_CHOCOBO` from Lua.
+    /// `WARP_TYPE_RENTAL_CHOCOBO` from Lua. Used by the Chocobo Porter in Limsa (and presumably other towns) where the rental begins in a different zone.
     RentalChocobo = 9,
-    /// `WARP_TYPE_CHOCOBO_TAXI` from Lua.
+    /// `WARP_TYPE_CHOCOBO_TAXI` from Lua. Used by the Chocobo Porter in Limsa (and presumably other towns) where the route begins in a different zone.
     ChocoboTaxi = 10,
+    /// Unknown.
     Unk11 = 11,
+    /// Used when entering instance content.
     EnterInstanceContent = 12,
+    /// Used when exiting instance content.
     LeaveInstanceContent = 13,
+    /// Unknown.
     Unk14 = 14,
-    /// `WARP_TYPE_TOWN_TRANSLATE` from Lua.
+    /// `WARP_TYPE_TOWN_TRANSLATE` from Lua. Used for regular aethernet shards, *and* when entering the housing zone through an aetheryte.
     TownTranslate = 15,
+    /// Unknown.
     Unk16 = 16,
+    /// Unknown.
     Login = 17,
+    /// Unknown.
     Unk18 = 18,
+    /// Unknown.
     Unk19 = 19,
+    /// Seen while teleporting to your owned estate.
     HousingTeleport = 20,
+    /// Unknown.
     Unk21 = 21,
+    /// Unknown.
     Unk22 = 22,
+    /// Unknown.
     Unk23 = 23,
+    /// Unknown.
     Unk24 = 24,
-    /// Seen during Mt Gulg, assuming it applies to all instanced content.
+    /// Seen in instanced content and for water portals in the overworld.
     Event = 25,
+    /// Seen while diving and surfacing.
     Dive = 26,
+    /// Seen while using the in-game World Transfer function from Aetherytes.
     WorldTransfer = 27,
+    /// Unknown.
     Unk28 = 28,
+    /// Unknown.
     Unk29 = 29,
+    /// Unknown.
     Unk30 = 30,
+}
+
+#[cfg(feature = "server")]
+impl mlua::IntoLua for WarpType {
+    fn into_lua(self, _: &mlua::Lua) -> mlua::Result<mlua::Value> {
+        Ok(mlua::Value::Integer(self as i64))
+    }
+}
+
+#[cfg(feature = "server")]
+impl mlua::FromLua for WarpType {
+    fn from_lua(value: mlua::Value, _: &mlua::Lua) -> mlua::Result<Self> {
+        match value {
+            mlua::Value::Integer(integer) => Ok(Self::from_repr(integer as u8).unwrap()),
+            _ => Err(mlua::Error::UserDataTypeMismatch),
+        }
+    }
 }
 
 /// Corresponds to the PublicContentType Excel sheet.

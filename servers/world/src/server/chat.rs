@@ -3,7 +3,7 @@ use std::{sync::Arc, time::Duration};
 use kawari::{
     common::{
         DEBUG_COMMAND_TRIGGER, DirectorEvent, EOBJ_EXIT, EventState, HandlerId, HandlerType,
-        ObjectId, WarpType,
+        ObjectId,
     },
     ipc::zone::{
         ActionRequest, ActionType, ActorControlCategory, ServerNoticeMessage, ServerZoneIpcData,
@@ -14,7 +14,7 @@ use parking_lot::Mutex;
 use physis::sestring::SeString;
 
 use crate::{
-    ClientId, FromServer, GameData, ToServer,
+    ClientId, FromServer, GameData, ToServer, WarpInfo,
     lua::KawariLua,
     server::{
         WorldServer,
@@ -254,9 +254,8 @@ fn process_debug_commands(
                     zone_id,
                     shortcut_poprange_id,
                     from_actor_id,
-                    WarpType::Normal,
-                    0,
                     None,
+                    &WarpInfo::default(),
                 );
             }
 

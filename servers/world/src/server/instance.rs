@@ -529,6 +529,7 @@ impl Instance {
                 combo_sequence: 0,
                 autoattack_target: None,
                 autoattack_timing: 0,
+                homepoint: 0,
             },
         );
     }

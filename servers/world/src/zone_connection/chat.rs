@@ -16,10 +16,12 @@ use kawari::{
         PlotOwnerType, PlotState, Position, cylinder_test,
     },
     config::get_config,
-    ipc::chat::ChatChannelType,
-    ipc::zone::{
-        ActorControlCategory, ChatMessage, Condition, Conditions, GameMasterRank,
-        ServerNoticeFlags, ServerNoticeMessage, ServerZoneIpcData, ServerZoneIpcSegment,
+    ipc::{
+        chat::ChatChannelType,
+        zone::{
+            ActorControlCategory, ChatMessage, Condition, Conditions, GameMasterRank,
+            ServerNoticeFlags, ServerNoticeMessage, ServerZoneIpcData, ServerZoneIpcSegment,
+        },
     },
 };
 

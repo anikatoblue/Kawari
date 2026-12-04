@@ -555,6 +555,12 @@ impl ZoneConnection {
                 base_parameters,
             ))
             .await;
+        self.handle
+            .send(ToServer::SetHomepoint(
+                self.player_data.character.actor_id,
+                self.player_data.aetheryte.homepoint,
+            ))
+            .await;
     }
 
     pub fn current_level(&self, game_data: &GameData) -> u16 {

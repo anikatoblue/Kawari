@@ -40,7 +40,11 @@ function onReturn(scene, results, player)
         return
     elseif scene == 6 then
         -- Move the player into the destination position
-        player:move_to_pop_range(POS_INN_WARP, true)
+        local builder = WarpBuilder()
+        builder:with_pop_range(POS_INN_WARP)
+        builder:to_territory_type(player.zone.id)
+
+        player:warp(builder)
     elseif scene == 11 then
         player:play_scene(00012, HIDE_HOTBAR, {})
         return

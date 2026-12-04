@@ -23,7 +23,12 @@ function onReturn(scene, results, player)
         local old_rotation = player.rotation
 
         -- Just like in retail, "seamlessly" transition them to the real zone:
-        player:change_territory(TERRITORYTYPE0, { x = old_position.x, y = old_position.y, z = old_position.z }, old_rotation)
+        local builder = WarpBuilder()
+        builder:with_position(old_position)
+        builder:with_rotation(old_rotation)
+        builder:to_territory_type(TERRITORYTYPE0)
+
+        player:warp(builder)
 
         -- Send a message to remind the player that the rest of the quest won't function
         player:send_message("You reached the end of this quest! Interacting with the quest giver will not advance it any further.")

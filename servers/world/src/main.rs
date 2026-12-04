@@ -26,7 +26,8 @@ use kawari::ipc::zone::{
     InventoryActionAck, InventoryActionAckAction, ItemInfo, LinkshellInviteResponse,
     MarketBoardHistory, MarketBoardHistoryEntry, MarketBoardItem, MarketBoardItems,
     MarketBoardOfferingEntry, MarketBoardOfferings, OnlineStatus, OnlineStatusMask, PlayerSetup,
-    SceneFlags, SearchInfo, SocialListRequestType, TradingAction, TrustContent, TrustInformation,
+    PrepareZoningFlag, SceneFlags, SearchInfo, SocialListRequestType, TradingAction, TrustContent,
+    TrustInformation,
 };
 
 use kawari::ipc::zone::{
@@ -43,7 +44,7 @@ use kawari::packet::{ConnectionState, ConnectionType, SegmentData, parse_packet_
 use kawari_world::lua::{KawariLua, KawariLuaState, LuaPlayer};
 use kawari_world::{
     ChatConnection, CustomIpcConnection, Event, EventHandler, GameData, ItemInfoQuery, Roulette,
-    ZoneConnection,
+    TerritoryTypeLocation, WarpInfo, WarpTarget, ZoneConnection,
 };
 use kawari_world::{
     ChatConnectionChannels, ChatPlayerData, ClientHandle, ClientId, FromServer, MessageInfo,
@@ -1206,12 +1207,10 @@ async fn process_packet(
                                 ClientTriggerCommand::AbandonContent { .. } => {
                                     // Remove ourselves from this instance.
                                     connection
-                                        .handle
-                                        .send(ToServer::LeaveContent(
-                                            connection.id,
-                                            connection.player_data.character.actor_id,
-                                            connection.old_location.unwrap(),
-                                        ))
+                                        .go_to_old_location(
+                                            WarpType::LeaveInstanceContent,
+                                            &lua_player.zone_data,
+                                        )
                                         .await;
                                 }
                                 ClientTriggerCommand::PrepareCastGlamour { .. } => {
@@ -1721,8 +1720,13 @@ async fn process_packet(
                                             &connection.offered_teleport.take()
                                     {
                                         connection
-                                            .warp_aetheryte(
-                                                offered_teleport.aetheryte_id as u32,
+                                            .warp(
+                                                WarpInfo {
+                                                    target: WarpTarget::Aetheryte(
+                                                        offered_teleport.aetheryte_id as u32,
+                                                    ),
+                                                    ..Default::default()
+                                                },
                                                 &lua_player.zone_data,
                                             )
                                             .await;
@@ -2126,21 +2130,18 @@ async fn process_packet(
                         ClientZoneIpcData::GMCommandName2 { data, .. } => {
                             tracing::info!("GM Command Test: {data}");
                         }
-                        ClientZoneIpcData::ZoneJump {
-                            exit_box, position, ..
-                        } => {
-                            tracing::info!(
-                                "Character entered exit box {exit_box} with a position of {position:#?}!"
-                            );
-
+                        ClientZoneIpcData::ZoneJump { exit_box, .. } => {
                             connection
-                                .handle
-                                .send(ToServer::EnterZoneJump(
-                                    connection.player_data.character.actor_id,
-                                    *exit_box,
-                                    WarpType::Normal,
-                                    0,
-                                ))
+                                .warp(
+                                    WarpInfo {
+                                        target: WarpTarget::ExitBox(*exit_box),
+                                        warp_type: WarpType::Translate,
+                                        fade_out_length: 255,
+                                        flags: PrepareZoningFlag::PRESERVE_COMPANION,
+                                        ..Default::default()
+                                    },
+                                    &lua_player.zone_data,
+                                )
                                 .await;
                         }
                         ClientZoneIpcData::ActionRequest(request) => {
@@ -3527,12 +3528,25 @@ async fn process_packet(
                             ..
                         } => {
                             connection
-                                .change_zone(
-                                    connection.player_data.volatile.zone_id as u16,
-                                    Some(*target_position),
-                                    Some(*rotation),
-                                    WarpType::Dive,
-                                    474,
+                                .warp(
+                                    WarpInfo {
+                                        target: WarpTarget::TerritoryType {
+                                            territory_type_id: connection
+                                                .player_data
+                                                .volatile
+                                                .zone_id
+                                                as u16,
+                                            location: TerritoryTypeLocation::PositionRotation {
+                                                position: Some(*target_position),
+                                                rotation: Some(*rotation),
+                                            },
+                                        },
+                                        warp_type: WarpType::Dive,
+                                        loading_screen_vfx_id: 474,
+                                        flags: PrepareZoningFlag::UNK2 | PrepareZoningFlag::UNK4,
+                                        ..Default::default()
+                                    },
+                                    &lua_player.zone_data,
                                 )
                                 .await;
                         }
@@ -3548,24 +3562,48 @@ async fn process_packet(
                                 0xD1 => {
                                     // Underwater portal
                                     connection
-                                        .handle
-                                        .send(ToServer::EnterZoneJump(
-                                            connection.player_data.character.actor_id,
-                                            *param1,
-                                            WarpType::Event,
-                                            526,
-                                        ))
+                                        .warp(
+                                            WarpInfo {
+                                                target: WarpTarget::ExitBox(*param1),
+                                                warp_type: WarpType::Event,
+                                                loading_screen_vfx_id: 526,
+                                                flags: PrepareZoningFlag::UNK4,
+                                                ..Default::default()
+                                            },
+                                            &lua_player.zone_data,
+                                        )
                                         .await;
                                 }
                                 0x25F => {
                                     // Surfacing from diving
                                     connection
-                                        .change_zone(
-                                            connection.player_data.volatile.zone_id as u16,
-                                            Some(*position),
-                                            Some(connection.player_data.volatile.rotation as f32),
-                                            WarpType::Dive,
-                                            483,
+                                        .warp(
+                                            WarpInfo {
+                                                target: WarpTarget::TerritoryType {
+                                                    territory_type_id: connection
+                                                        .player_data
+                                                        .volatile
+                                                        .zone_id
+                                                        as u16,
+                                                    location:
+                                                        TerritoryTypeLocation::PositionRotation {
+                                                            position: Some(*position),
+                                                            rotation: Some(
+                                                                connection
+                                                                    .player_data
+                                                                    .volatile
+                                                                    .rotation
+                                                                    as f32,
+                                                            ),
+                                                        },
+                                                },
+                                                warp_type: WarpType::Dive,
+                                                loading_screen_vfx_id: 483,
+                                                flags: PrepareZoningFlag::UNK2
+                                                    | PrepareZoningFlag::UNK4,
+                                                ..Default::default()
+                                            },
+                                            &lua_player.zone_data,
                                         )
                                         .await;
                                 }
@@ -4326,12 +4364,7 @@ async fn process_server_msg(
             }
             FromServer::LeaveContent => {
                 connection
-                    .handle
-                    .send(ToServer::LeaveContent(
-                        connection.id,
-                        connection.player_data.character.actor_id,
-                        connection.old_location.unwrap(),
-                    ))
+                    .go_to_old_location(WarpType::LeaveInstanceContent, &lua_player.zone_data)
                     .await;
             }
             FromServer::FinishEvent => {

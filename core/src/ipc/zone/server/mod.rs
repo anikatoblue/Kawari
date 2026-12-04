@@ -178,7 +178,7 @@ mod cross_realm_listing;
 pub use cross_realm_listing::{CrossRealmListing, CrossRealmListings};
 
 mod prepare_zoning;
-pub use prepare_zoning::{PrepareZoning, PrepareZoningFlag};
+pub use prepare_zoning::{PlayerVisibility, PrepareZoning, PrepareZoningFlag};
 
 mod mail;
 pub use mail::{

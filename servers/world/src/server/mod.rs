@@ -10,7 +10,7 @@ use std::{
 use tokio::sync::mpsc::Receiver;
 
 use crate::{
-    GameData, Navmesh, WorldDatabase,
+    GameData, Navmesh, WarpInfo, WorldDatabase,
     lua::KawariLua,
     server::{
         action::{execute_action, handle_action_messages},
@@ -50,9 +50,9 @@ use kawari::{
     config::get_config,
     ipc::zone::{
         ActionRequest, ActionType, ActorControlCategory, ClientTriggerCommand, ClientTriggerTarget,
-        Condition, Conditions, EnmityList, Hater, HaterList, PlayerEnmity, PrepareZoning,
-        PrepareZoningFlag, ServerNoticeMessage, ServerZoneIpcData, ServerZoneIpcSegment,
-        WaymarkPreset,
+        Condition, Conditions, EnmityList, Hater, HaterList, PlayerEnmity, PlayerVisibility,
+        PrepareZoning, PrepareZoningFlag, ServerNoticeMessage, ServerZoneIpcData,
+        ServerZoneIpcSegment, WaymarkPreset,
     },
 };
 
@@ -762,9 +762,11 @@ fn server_logic_tick(
             zone_id,
             exit_pop_range_id,
             id,
-            WarpType::Event,
-            0,
             None,
+            &WarpInfo {
+                warp_type: WarpType::Event,
+                ..Default::default()
+            },
         );
     }
 }
@@ -958,9 +960,8 @@ pub async fn server_main_loop(
                                     *zone_id,
                                     *id,
                                     task.from_actor_id,
-                                    WarpType::Normal,
-                                    0,
                                     None,
+                                    &WarpInfo::default(),
                                 );
                             }
                             QueuedTaskData::ResetCombo => {
@@ -2049,8 +2050,8 @@ pub async fn server_main_loop(
                                         territory_type_id: instance.zone.id,
                                         warp_type: WarpType::Resurrection,
                                         vfx_id: 113,
-                                        hide_character: 2,
-                                        fade_out_delay: 1,
+                                        player_visibility: PlayerVisibility::FadeOut,
+                                        fade_out_length: 1,
                                         flags: PrepareZoningFlag::UNK2,
                                         ..Default::default()
                                     }),
@@ -2068,7 +2069,10 @@ pub async fn server_main_loop(
                                     instance,
                                     false,
                                     from_actor_id,
-                                    WarpType::Resurrection,
+                                    &WarpInfo {
+                                        warp_type: WarpType::Resurrection,
+                                        ..Default::default()
+                                    },
                                 );
                             }
                         }
@@ -2262,47 +2266,18 @@ pub async fn server_main_loop(
                                 target_instance,
                                 true,
                                 *actor_id,
-                                WarpType::Normal,
+                                &WarpInfo {
+                                    warp_type: WarpType::EnterInstanceContent,
+                                    player_visibility: PlayerVisibility::Hide,
+                                    flags: PrepareZoningFlag::HIDE_TERRITORY_NAME
+                                        | PrepareZoningFlag::PRESERVE_COMPANION,
+                                    ..Default::default()
+                                },
                             );
                         }
                     } else {
                         tracing::warn!("Failed to find zone id for content?!");
                     }
-                }
-                ToServer::LeaveContent(from_client_id, from_actor_id, mut old_location) => {
-                    let mut data = data.lock();
-                    let mut network = network.lock();
-
-                    // Remove from content
-                    remove_actor_from_instance(&mut data, &mut network, from_actor_id);
-
-                    // Find instance of the old zone
-                    let instance;
-                    {
-                        let mut game_data = game_data.lock();
-                        let lua = lua.lock();
-                        instance = data.ensure_exists(
-                            &mut network,
-                            &mut game_data,
-                            &lua,
-                            from_actor_id,
-                            old_location.zone_id,
-                            &mut old_location.position,
-                            &mut old_location.rotation,
-                        );
-                    }
-
-                    instance.insert_empty_actor(from_actor_id);
-
-                    let msg = FromServer::ChangeZone(
-                        old_location.position,
-                        old_location.rotation,
-                        instance
-                            .zone
-                            .to_lua_zone(instance.weather_id, instance.query),
-                        instance.content_handler_id(),
-                    );
-                    network.send_to(from_client_id, msg, DestinationNetwork::ZoneClients);
                 }
                 ToServer::UpdateConditions(from_actor_id, new_conditions) => {
                     // update their stored state
@@ -2578,6 +2553,23 @@ pub async fn server_main_loop(
                             405,
                         );
                     }
+                }
+                ToServer::SetHomepoint(from_actor_id, new_homepoint) => {
+                    let mut data = data.lock();
+
+                    let Some(instance) = data.find_actor_instance_mut(from_actor_id) else {
+                        continue;
+                    };
+
+                    let Some(actor) = instance.find_actor_mut(from_actor_id) else {
+                        continue;
+                    };
+
+                    let NetworkedActor::Player { homepoint, .. } = actor else {
+                        continue;
+                    };
+
+                    *homepoint = new_homepoint;
                 }
                 _ => {
                     tracing::error!("Received a ToServer message we don't handle yet: {msg:#?}");

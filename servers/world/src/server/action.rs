@@ -199,11 +199,13 @@ pub fn execute_action(
                 teleport_query,
                 parameters,
                 spawn,
+                homepoint,
                 ..
             } => {
                 lua_player.player_data.teleport_query = teleport_query.clone();
                 lua_player.base_parameters = parameters.clone();
                 lua_player.player_data.character.content_id = spawn.content_id as i64;
+                lua_player.player_data.aetheryte.homepoint = *homepoint;
             }
             NetworkedActor::Npc { parameters, .. } => {
                 lua_player.base_parameters = parameters.clone()

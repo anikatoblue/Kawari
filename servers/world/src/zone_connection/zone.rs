@@ -1,7 +1,8 @@
 //! All things zone related, such as changing the weather or warping.
 
 use crate::{
-    InstanceQuery, ToServer, ZoneConnection,
+    InstanceQuery, TerritoryTypeLocation, ToServer, ZoneConnection,
+    common::{WarpInfo, WarpTarget},
     inventory::BuyBackList,
     lua::LuaZone,
     zone_connection::{OldLocation, TeleportQuery},
@@ -23,27 +24,6 @@ use kawari::{
 use physis::layer::WardDivision;
 
 impl ZoneConnection {
-    /// Request to change the zone to a given TerritoryType and position/rotation.
-    pub async fn change_zone(
-        &mut self,
-        new_zone_id: u16,
-        new_position: Option<Position>,
-        new_rotation: Option<f32>,
-        warp_type: WarpType,
-        loading_screen_vfx_id: u16,
-    ) {
-        self.handle
-            .send(ToServer::ChangeZone(
-                self.player_data.character.actor_id,
-                new_zone_id,
-                new_position,
-                new_rotation,
-                warp_type,
-                loading_screen_vfx_id,
-            ))
-            .await;
-    }
-
     /// Completes the zone change.
     pub async fn handle_zone_change(
         &mut self,
@@ -444,57 +424,40 @@ impl ZoneConnection {
         }
     }
 
-    /// Request to teleport the player to the given `warp_id`, which is an index in the Warp Excel sheet.
-    pub async fn warp(&mut self, warp_id: u32) {
-        self.handle
-            .send(ToServer::Warp(self.player_data.character.actor_id, warp_id))
-            .await;
-    }
+    /// Handles anything that needs to happen before warping like teleport offers.
+    pub async fn warp(&mut self, warp: WarpInfo, zone: &LuaZone) {
+        if let WarpTarget::Aetheryte(id) = &warp.target {
+            if self.can_offer_teleport(*id) {
+                let teleport_info = TeleportQuery {
+                    aetheryte_id: *id as u16,
+                    // TODO: Verify if this does get sent at all to other players
+                    unk_flags: 0,
+                };
 
-    /// Request to teleport the player to the given `aetheryte_id`, which is an index in the Aetheryte or HousingAethernet Excel sheet.
-    pub async fn warp_aetheryte(&mut self, aetheryte_id: u32, zone: &LuaZone) {
-        let (destination_instance_id, destination_zone_id);
-        {
-            let mut game_data = self.game_data.lock();
-            (destination_instance_id, destination_zone_id) = game_data
-                .get_aetheryte(aetheryte_id)
-                .expect("Failed to find the aetheryte!");
+                self.handle
+                    .send(ToServer::OfferTeleportToParty(
+                        Some(self.party_id),
+                        self.player_data.character.actor_id,
+                        self.player_data.volatile.zone_id as u16,
+                        teleport_info,
+                    ))
+                    .await;
+            }
+
+            // If we're using the housing aethernet, we need to inform the client about the division they're going to.
+            if let InstanceQuery::Ward { ward } = zone.query {
+                let ward_division = {
+                    let mut gamedata = self.game_data.lock();
+                    gamedata.get_aetheryte_division(*id)
+                };
+
+                self.populate_ward(zone.zone_id, ward, ward_division).await;
+            }
         }
 
         self.handle
-            .send(ToServer::WarpPopRange(
-                self.player_data.character.actor_id,
-                destination_zone_id,
-                destination_instance_id,
-            ))
+            .send(ToServer::Warp(self.player_data.character.actor_id, warp))
             .await;
-
-        if self.can_offer_teleport(aetheryte_id) {
-            let teleport_info = TeleportQuery {
-                aetheryte_id: aetheryte_id as u16,
-                // TODO: Verify if this does get sent at all to other players
-                unk_flags: 0,
-            };
-
-            self.handle
-                .send(ToServer::OfferTeleportToParty(
-                    Some(self.party_id),
-                    self.player_data.character.actor_id,
-                    self.player_data.volatile.zone_id as u16,
-                    teleport_info,
-                ))
-                .await;
-        }
-
-        // If we're using the housing aethernet, we need to inform the client about the division they're going to.
-        if let InstanceQuery::Ward { ward } = zone.query {
-            let ward_division = {
-                let mut gamedata = self.game_data.lock();
-                gamedata.get_aetheryte_division(aetheryte_id)
-            };
-
-            self.populate_ward(zone.zone_id, ward, ward_division).await;
-        }
     }
 
     pub async fn discover_location(&mut self, map_id: u32, map_part_id: u32) {
@@ -521,5 +484,26 @@ impl ZoneConnection {
             ServerZoneIpcData::EorzeanTimeOffset { offset },
         ))
         .await;
+    }
+
+    /// Go back to the old location, only useful for things like instanced content and houses.
+    pub async fn go_to_old_location(&mut self, warp_type: WarpType, lua_zone: &LuaZone) {
+        if let Some(old_location) = self.old_location.take() {
+            self.warp(
+                WarpInfo {
+                    target: WarpTarget::TerritoryType {
+                        territory_type_id: old_location.zone_id,
+                        location: TerritoryTypeLocation::PositionRotation {
+                            position: Some(old_location.position),
+                            rotation: Some(old_location.rotation),
+                        },
+                    },
+                    warp_type,
+                    ..Default::default()
+                },
+                lua_zone,
+            )
+            .await;
+        }
     }
 }

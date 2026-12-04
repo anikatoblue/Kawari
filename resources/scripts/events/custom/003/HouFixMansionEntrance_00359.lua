@@ -4,6 +4,7 @@
 -- Change param 0 in OnYield's resume_event as necessary once we support apartments.
 -- Get rid of the WARD_LOBBIES hack once we figure out the proper way to move players to the lobbies
 -- Hide the enter lobby menu option via however that's done, as it makes no sense to show an enter lobby option within a lobby.
+-- Port to new WarpBuilder API
 
 -- Scenes
 SCENE_SHOW_MENU = 00000 -- Shows the main menu, which offers to display the list of apartments, or to enter the lobby.

@@ -6,8 +6,8 @@ use kawari::{
         ObjectId,
     },
     ipc::zone::{
-        ActionRequest, ActionType, ActorControlCategory, ServerNoticeMessage, ServerZoneIpcData,
-        ServerZoneIpcSegment, SpawnTreasure, TreasureKind,
+        ActionRequest, ActionType, ActorControlCategory, ObjectKind, ServerNoticeMessage,
+        ServerZoneIpcData, ServerZoneIpcSegment, SpawnObject, SpawnTreasure, TreasureKind,
     },
 };
 use parking_lot::Mutex;
@@ -19,7 +19,9 @@ use crate::{
     server::{
         WorldServer,
         action::execute_action,
-        actor::{NetworkedActor, NpcState, spawn_custom_bnpc},
+        actor::{
+            NetworkedActor, NpcState, set_shared_group_timeline_state, spawn_custom_bnpc,
+        },
         director::{DirectorData, LuaDirectorTask},
         fate::spawn_fate,
         network::{DestinationNetwork, NetworkState},
@@ -305,6 +307,87 @@ fn process_debug_commands(
                     DestinationNetwork::ZoneClients,
                 );
             }
+
+            true
+        }
+        "!sgobj" => {
+            // Switch the timelines of a SharedGroup in the zone's layout (e.g. a gate), the way the
+            // open world does it: an invisible EventObj bound to the SharedGroup's layout ID carries
+            // the timeline state. EObj 2002872 is a nameless, untargetable EObj that retail binds to
+            // quest barriers (line_open/line_close); it only serves as a stand-in here.
+            const STAND_IN_EOBJ: u32 = 2002872;
+
+            let layout_id = parts.get(1).and_then(|x| x.parse::<u32>().ok());
+            let mut timelines = Vec::new();
+            let mut bad = layout_id.is_none();
+            for part in parts.iter().skip(2) {
+                match part.parse::<u32>() {
+                    Ok(0) => {}
+                    Ok(t @ 1..=16) => {
+                        if !timelines.contains(&t) {
+                            timelines.push(t);
+                        }
+                    }
+                    _ => bad = true,
+                }
+            }
+
+            let message = if let (false, Some(layout_id)) = (bad, layout_id) {
+                let mut data = data.lock();
+                if let Some(instance) = data.find_actor_instance_mut(from_actor_id)
+                    && let Some(position) = instance.find_actor(from_actor_id).map(|x| x.position())
+                {
+                    let mut network = network.lock();
+                    if let Some(object_id) = instance.find_object_by_bind_layout_id(layout_id) {
+                        // Replaces the whole state with the requested timelines.
+                        set_shared_group_timeline_state(
+                            instance,
+                            &mut network,
+                            object_id,
+                            &timelines,
+                        );
+                        format!("Layout {layout_id}: timelines {timelines:?}")
+                    } else {
+                        let entity_id = ObjectId(fastrand::u32(..));
+                        let state = timelines.iter().fold(0u32, |s, t| s | 1 << (t - 1));
+                        instance.insert_object(
+                            entity_id,
+                            SpawnObject {
+                                kind: ObjectKind::EventObj,
+                                base_id: STAND_IN_EOBJ,
+                                not_targetable: true,
+                                entity_id,
+                                bind_layout_id: layout_id,
+                                radius: 1.0,
+                                args1: state,
+                                position,
+                                ..Default::default()
+                            },
+                            String::default(),
+                        );
+                        format!(
+                            "Layout {layout_id}: bound an event object, timelines {timelines:?}. It stays while you're within range of this spot."
+                        )
+                    }
+                } else {
+                    "Not in an instance".to_string()
+                }
+            } else {
+                "Usage: !sgobj <layout id> [timeline 1-16 ...], e.g. !sgobj 12894319 2".to_string()
+            };
+
+            let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::ServerNoticeMessage(
+                ServerNoticeMessage {
+                    message,
+                    ..Default::default()
+                },
+            ));
+            let mut network = network.lock();
+            network.send_to(
+                from_id,
+                FromServer::PacketSegment(ipc, from_actor_id),
+                DestinationNetwork::ZoneClients,
+            );
 
             true
         }

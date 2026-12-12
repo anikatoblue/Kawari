@@ -1736,8 +1736,17 @@ async fn process_packet(
                                 }
                                 ClientTriggerCommand::OpenSharedFATEWindow { page } => {
                                     let start_index = TAB_SHARED_FATE_COUNT * page as usize;
-                                    let fate_counts = &connection.player_data.quest.shared_fates.0
-                                        [start_index..start_index + 6];
+                                    let mut fate_counts = [0u8; 6];
+                                    for (j, count) in fate_counts.iter_mut().enumerate() {
+                                        *count = connection
+                                            .player_data
+                                            .quest
+                                            .shared_fates
+                                            .0
+                                            .get(start_index + j)
+                                            .copied()
+                                            .unwrap_or_default();
+                                    }
                                     let mut fate_count_maximum = [0u8; 6];
                                     {
                                         for (j, i) in (start_index..start_index + 6).enumerate() {
@@ -1751,7 +1760,7 @@ async fn process_packet(
                                     let ipc = ServerZoneIpcSegment::new(
                                         ServerZoneIpcData::SharedFATEInformation {
                                             page: page as u8,
-                                            fate_count: fate_counts.try_into().unwrap(),
+                                            fate_count: fate_counts,
                                             fate_count_maximum,
                                         },
                                     );

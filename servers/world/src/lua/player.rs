@@ -541,7 +541,14 @@ impl LuaPlayer {
         let mut game_data = game_data.lock();
 
         if let Some(row) = game_data.get_fate_progress_ui_row(self.player_data.volatile.zone_id) {
-            let fate_count = self.player_data.quest.shared_fates.0[row as usize];
+            let fate_count = self
+                .player_data
+                .quest
+                .shared_fates
+                .0
+                .get(row as usize)
+                .copied()
+                .unwrap_or_default();
             let rank = game_data.get_fate_rank(row, fate_count);
             return rank;
         }

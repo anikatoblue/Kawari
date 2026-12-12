@@ -1060,6 +1060,14 @@ impl GameData {
         Some(self.classjob_sheet.row(classjob_id as u32)?.ItemSoulCrystal).filter(|x| *x != 0)
     }
 
+    /// Whether this is a job (Paladin, Samurai, ...) rather than a class. Only jobs need their soul crystal; the
+    /// crafters' crystals are the specialist ones.
+    pub fn is_job(&mut self, classjob_id: u16) -> bool {
+        self.classjob_sheet
+            .row(classjob_id as u32)
+            .is_some_and(|row| row.JobIndex > 0)
+    }
+
     /// Gets the starting level for the classjob.
     pub fn get_starting_level(&mut self, classjob_id: u16) -> Option<u8> {
         Some(self.classjob_sheet.row(classjob_id as u32)?.StartingLevel)

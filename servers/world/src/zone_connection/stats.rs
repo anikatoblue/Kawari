@@ -578,17 +578,51 @@ impl ZoneConnection {
     /// crystals that are missing, and gives `weapons` only for the classes/jobs that were still locked. Running it
     /// again therefore gives no duplicates.
     pub async fn unlock_all_classjobs(&mut self, level: u16, weapons: &[(u8, Vec<u32>)]) {
-        // (classjob id, EXP array index, soul crystal item id)
+        // (classjob id, EXP array index, soul crystal item id if it is a job)
         let classjobs: Vec<(u8, usize, Option<u32>)>;
+        // Crystals of classes, i.e. the crafter specialist crystals, which nobody needs to change class
+        let class_crystals: Vec<u32>;
         {
             let mut game_data = self.game_data.lock();
             classjobs = (1..=u8::MAX)
                 .filter_map(|id| {
                     let index = game_data.get_exp_array_index(id as u16)?;
-                    Some((id, index as usize, game_data.get_soul_crystal_item_id(id as u16)))
+                    let crystal = game_data
+                        .get_soul_crystal_item_id(id as u16)
+                        .filter(|_| game_data.is_job(id as u16));
+                    Some((id, index as usize, crystal))
+                })
+                .collect();
+            class_crystals = (1..=u8::MAX)
+                .filter_map(|id| {
+                    if game_data.is_job(id as u16) {
+                        None
+                    } else {
+                        game_data.get_soul_crystal_item_id(id as u16)
+                    }
                 })
                 .collect();
         }
+
+        // The client only accepts about 25 soul crystals in the armoury, so take out the specialist crystals an
+        // earlier version of this command gave, and close the gaps.
+        let armoury = &mut self.player_data.inventory.armoury_soul_crystal;
+        let before: Vec<u32> = armoury.slots.iter().map(|item| item.item_id).collect();
+        let kept: Vec<Item> = armoury
+            .slots
+            .iter()
+            .filter(|item| !item.is_empty_slot() && !class_crystals.contains(&item.item_id))
+            .cloned()
+            .collect();
+        for (i, slot) in armoury.slots.iter_mut().enumerate() {
+            *slot = kept.get(i).cloned().unwrap_or_default();
+        }
+        let crystals_removed = before
+            .iter()
+            .filter(|id| class_crystals.contains(id))
+            .count();
+        let armoury_changed =
+            before != armoury.slots.iter().map(|item| item.item_id).collect::<Vec<u32>>();
 
         let levels_before = self.player_data.classjob.levels.0.clone();
         let (mut newly_unlocked, mut crystals_given, mut items_given) = (0, 0, 0);
@@ -664,6 +698,12 @@ impl ZoneConnection {
             classjobs.len()
         ))
         .await;
+        if armoury_changed {
+            self.send_notice(&format!(
+                "Removed {crystals_removed} crafter specialist crystals and tidied the soul crystal armoury. Log out and back in to see it."
+            ))
+            .await;
+        }
     }
 
     pub fn set_level_for(&mut self, classjob_id: u8, level: u16) {

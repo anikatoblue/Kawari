@@ -347,6 +347,9 @@ impl ZoneConnection {
                 LuaTask::SetInnWakeup { watched } => {
                     self.player_data.saw_inn_wakeup = *watched;
                 }
+                LuaTask::SetPendingCutscene { id } => {
+                    self.player_data.pending_cutscene = *id;
+                }
                 LuaTask::ToggleMount { id } => {
                     let order;
                     {

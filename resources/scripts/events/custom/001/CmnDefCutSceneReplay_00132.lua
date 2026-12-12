@@ -17,7 +17,14 @@ function onReturn(scene, results, player)
     local NO_SCENE <const> = 0
     local decision <const> = results[1]
 
-    if scene == SCENE_SHOW_MENU and decision ~= NO_SCENE then
+    -- The !cutscene debug command queued a cutscene: play it whatever was chosen in (or closing) the menu. The menu
+    -- has to be shown first, as it loads the replay data the cutscene needs.
+    if scene == SCENE_SHOW_MENU and results[1] ~= nil and player.pending_cutscene ~= 0 then
+        local id <const> = player.pending_cutscene
+        player:set_pending_cutscene(0)
+        player:play_scene(SCENE_PLAY_CUTSCENE, UEJ_REPLAY_FLAGS, {id, 0, 0, 0, 0})
+    -- A failed scene returns no results; treat it like closing the menu, or the two scenes retry each other forever
+    elseif scene == SCENE_SHOW_MENU and decision ~= nil and decision ~= NO_SCENE then
         -- TODO: we need to switch the player into viewingcutscene online status (on the Rust side?)
         player:play_scene(SCENE_PLAY_CUTSCENE, UEJ_REPLAY_FLAGS, results)
     elseif scene == SCENE_PLAY_CUTSCENE then

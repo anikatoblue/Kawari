@@ -76,6 +76,9 @@ pub enum LuaTask {
     SetInnWakeup {
         watched: bool,
     },
+    SetPendingCutscene {
+        id: u32,
+    },
     ToggleMount {
         id: u32,
     },

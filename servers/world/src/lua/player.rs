@@ -759,6 +759,12 @@ impl UserData for LuaPlayer {
                 Ok(())
             },
         );
+        methods.add_method_mut("set_pending_cutscene", |_, this, id: u32| {
+            this.queued_tasks.push(LuaTask::SetPendingCutscene { id });
+            // Visible to the rest of this script run too
+            this.player_data.pending_cutscene = id;
+            Ok(())
+        });
         methods.add_method_mut("set_inn_wakeup", |_, this, watched: bool| {
             this.set_inn_wakeup(watched);
             Ok(())
@@ -1046,6 +1052,9 @@ impl UserData for LuaPlayer {
         fields.add_field_method_get("zone", |_, this| Ok(this.zone_data.clone()));
         fields.add_field_method_get("saw_inn_wakeup", |_, this| {
             Ok(this.player_data.saw_inn_wakeup)
+        });
+        fields.add_field_method_get("pending_cutscene", |_, this| {
+            Ok(this.player_data.pending_cutscene)
         });
         fields.add_field_method_get("parameters", |_, this| Ok(this.base_parameters.clone()));
         fields.add_field_method_get("rested_exp", |_, this| {

@@ -98,6 +98,9 @@ pub struct PlayerData {
     pub companion: Companion,
     pub quest: Quest,
     pub saw_inn_wakeup: bool,
+    /// A Cutscene sheet row the Unending Journey plays instead of the chosen one, set by the !cutscene debug command.
+    /// Not saved.
+    pub pending_cutscene: u32,
     pub friends: Friends,
     pub grand_company: GrandCompany,
     // TODO: These inventories need to be made persistent and also vary per property, this is just for initial support

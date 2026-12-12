@@ -9,6 +9,7 @@ These special debug commands start with `!` and are custom to Kawari.
 | `!condition <name>` | Forcefully sets a condition, see `condition.rs` for what is supported. |
 | `!cf <id>` | Joins the Content Finder ID specified as if you'd queued. |
 | `!classjob <id>` | Unlocks said class/job at level 1, and gives you a job crystal (if applicable). |
+| `!cutscene <id>` | Queues any cutscene by its row in the Cutscene Excel sheet: open the Unending Journey in an inn room and close its menu (or pick anything) to play it instead. `0` clears it. |
 | `!clearconditions` | Forcefully clears all conditions set on your character. |
 | `!emptypacket <opcode> <size>` | Sends an empty IPC packet with a given opcode and size. |
 | `!equip <name>` | Forcefully equip an item, useful for bypassing class/job and other client restrictions. This will *overwrite* any item in that slot! |

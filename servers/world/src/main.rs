@@ -2209,6 +2209,12 @@ async fn process_packet(
                                 connection.inform_equip().await;
                                 connection.send_stats().await; // Because stats changed based on equipped items
                             }
+
+                            // Save right away, so a server restart or crash doesn't undo the move
+                            connection
+                                .database
+                                .lock()
+                                .commit_classjob_and_inventory(&connection.player_data);
                         }
                         ClientZoneIpcData::StartTalkEvent {
                             actor_id,
@@ -2555,6 +2561,11 @@ async fn process_packet(
 
                             // Then finally, resend stats.
                             connection.send_stats().await;
+
+                            connection
+                                .database
+                                .lock()
+                                .commit_classjob_and_inventory(&connection.player_data);
                         }
                         ClientZoneIpcData::EquipGearset2 {
                             gearset_index,

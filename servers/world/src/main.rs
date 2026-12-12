@@ -2452,6 +2452,10 @@ async fn process_packet(
                             indices,
                             ..
                         } => {
+                            tracing::info!(
+                                "Equipping gearset {gearset_index}: {:?}",
+                                containers.iter().zip(indices.iter()).collect::<Vec<_>>()
+                            );
                             // TODO: handle missing items, full inventory and such
                             for slot in 0..14 {
                                 let from_slot = indices[slot];
@@ -2552,8 +2556,16 @@ async fn process_packet(
                             // Then finally, resend stats.
                             connection.send_stats().await;
                         }
-                        ClientZoneIpcData::EquipGearset2 { .. } => {
-                            tracing::warn!("Bigger gearsets not supported yet!");
+                        ClientZoneIpcData::EquipGearset2 {
+                            gearset_index,
+                            containers,
+                            indices,
+                            ..
+                        } => {
+                            tracing::warn!(
+                                "Bigger gearsets not supported yet! Gearset {gearset_index}: {:?}",
+                                containers.iter().zip(indices.iter()).collect::<Vec<_>>()
+                            );
                         }
                         ClientZoneIpcData::StartWalkInEvent {
                             event_arg,

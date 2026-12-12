@@ -1,9 +1,9 @@
 //! Managing statistics, including your classjob and other related information.
 
 use crate::{
-    GameData, ToServer, ZoneConnection,
+    GameData, ItemInfoQuery, ToServer, ZoneConnection,
     gamedata::Modifiers,
-    inventory::{EquippedStorage, Storage},
+    inventory::{EquippedStorage, Item, Storage},
 };
 use icarus::{ParamGrow::ParamGrowRow, Tribe::TribeRow};
 use kawari::{
@@ -572,6 +572,98 @@ impl ZoneConnection {
 
     pub fn set_current_level(&mut self, level: u16) {
         self.set_level_for(self.player_data.classjob.current_class as u8, level);
+    }
+
+    /// Unlocks every class and job at `level`: sets the level of the ones already unlocked too, gives the soul
+    /// crystals that are missing, and gives `weapons` only for the classes/jobs that were still locked. Running it
+    /// again therefore gives no duplicates.
+    pub async fn unlock_all_classjobs(&mut self, level: u16, weapons: &[(u8, Vec<u32>)]) {
+        // (classjob id, EXP array index, soul crystal item id)
+        let classjobs: Vec<(u8, usize, Option<u32>)>;
+        {
+            let mut game_data = self.game_data.lock();
+            classjobs = (1..=u8::MAX)
+                .filter_map(|id| {
+                    let index = game_data.get_exp_array_index(id as u16)?;
+                    Some((id, index as usize, game_data.get_soul_crystal_item_id(id as u16)))
+                })
+                .collect();
+        }
+
+        let levels_before = self.player_data.classjob.levels.0.clone();
+        let (mut newly_unlocked, mut crystals_given, mut items_given) = (0, 0, 0);
+        for (classjob_id, index, soul_crystal) in &classjobs {
+            if *index >= levels_before.len() {
+                continue;
+            }
+            if levels_before[*index] == 0 {
+                newly_unlocked += 1;
+                for (_, items) in weapons.iter().filter(|(id, _)| id == classjob_id) {
+                    for item_id in items {
+                        let item = {
+                            let mut game_data = self.game_data.lock();
+                            game_data
+                                .get_item_info(ItemInfoQuery::ById(*item_id))
+                                .map(|x| Item::new(&x, 1))
+                        };
+                        match item.and_then(|item| self.player_data.inventory.add_in_next_free_slot(item)) {
+                            Some(_) => items_given += 1,
+                            None => tracing::warn!("Could not give item {item_id} for classjob {classjob_id}"),
+                        }
+                    }
+                }
+            }
+            self.player_data.classjob.levels.0[*index] = level;
+
+            self.actor_control_self(ActorControlCategory::UnlockClass {
+                classjob_id: *classjob_id as u32,
+            })
+            .await;
+            // UnlockClass only sets it to level 1
+            self.actor_control_self(ActorControlCategory::SetLevel {
+                classjob_id: *classjob_id as u32,
+                level: level as u32,
+            })
+            .await;
+
+            if let Some(item_id) = soul_crystal {
+                let inventory = &self.player_data.inventory;
+                let owned = inventory.equipped.soul_crystal.item_id == *item_id
+                    || (0..inventory.armoury_soul_crystal.max_slots() as u16)
+                        .any(|i| inventory.armoury_soul_crystal.get_slot(i).item_id == *item_id);
+                if !owned {
+                    match self.player_data.inventory.add_in_next_free_armory_slot(13) {
+                        Some(destination) => {
+                            let soul_crystal = Item {
+                                quantity: 1,
+                                item_id: *item_id,
+                                ..Default::default()
+                            };
+                            self.player_data.inventory.add_in_slot(
+                                soul_crystal,
+                                &destination.container,
+                                destination.slot,
+                            );
+                            crystals_given += 1;
+                        }
+                        None => tracing::warn!("No free armoury slot for soul crystal {item_id}"),
+                    }
+                }
+            }
+        }
+
+        self.update_class_info().await;
+        self.send_stats().await;
+        self.send_inventory().await;
+        {
+            let mut db = self.database.lock();
+            db.commit_classjob_and_inventory(&self.player_data);
+        }
+        self.send_notice(&format!(
+            "All {} classes and jobs are now level {level} ({newly_unlocked} newly unlocked, {crystals_given} soul crystals and {items_given} weapons given).",
+            classjobs.len()
+        ))
+        .await;
     }
 
     pub fn set_level_for(&mut self, classjob_id: u8, level: u16) {

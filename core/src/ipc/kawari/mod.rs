@@ -110,6 +110,18 @@ pub enum CustomIpcData {
     SpawnBattleNpc {
         bnpc_base_id: u32,
     },
+    RunCommand {
+        #[brw(pad_size_to = CHAR_NAME_MAX_LENGTH)]
+        #[br(count = CHAR_NAME_MAX_LENGTH)]
+        #[br(map = read_string)]
+        #[bw(map = write_string)]
+        name: String,
+        #[brw(pad_size_to = 512)]
+        #[br(count = 512)]
+        #[br(map = read_string)]
+        #[bw(map = write_string)]
+        command: String,
+    },
 }
 
 #[cfg(test)]

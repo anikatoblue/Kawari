@@ -274,6 +274,11 @@ impl CustomIpcConnection {
                     .send(ToServer::SpawnBattleNpc(*bnpc_base_id))
                     .await;
             }
+            CustomIpcData::RunCommand { name, command } => {
+                self.handle
+                    .send(ToServer::RunCommand(name.clone(), command.clone()))
+                    .await;
+            }
             _ => {
                 panic!("The server is recieving a response or unknown custom IPC! {data:#?}")
             }

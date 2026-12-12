@@ -2553,6 +2553,24 @@ pub async fn server_main_loop(
                         );
                     }
                 }
+                ToServer::RunCommand(name, command) => {
+                    let actor_id = data.lock().find_actor_by_name(&name);
+                    let mut network = network.lock();
+                    let client_id = network
+                        .clients
+                        .iter()
+                        .find(|(_, (handle, _))| actor_id.is_valid() && handle.actor_id == actor_id)
+                        .map(|(id, _)| *id);
+                    if let Some(client_id) = client_id {
+                        network.send_to(
+                            client_id,
+                            FromServer::RunCommand(command),
+                            DestinationNetwork::ZoneClients,
+                        );
+                    } else {
+                        tracing::warn!("Can't run \"{command}\": no online character named {name}");
+                    }
+                }
                 ToServer::SetHomepoint(from_actor_id, new_homepoint) => {
                     let mut data = data.lock();
 

@@ -20,6 +20,11 @@ pub enum LuaTask {
     UnlockClassJob {
         classjob_id: u8,
     },
+    UnlockAllClassJobs {
+        level: u16,
+        /// Items to give for each class/job that was locked, e.g. a starter weapon.
+        weapons: Vec<(u8, Vec<u32>)>,
+    },
     ToggleInvisibility {
         invisible: bool,
     },

@@ -16,6 +16,7 @@ use kawari::common::{
 use kawari::config::get_config;
 use kawari_world::inventory::{Item, MAX_LARGE_STORAGE, Storage, get_next_free_slot};
 use physis::equipment::EquipSlot;
+use physis::sestring::SeString;
 
 use kawari::ipc::chat::ClientChatIpcData;
 
@@ -1979,96 +1980,9 @@ async fn process_packet(
                                 .message
                                 .to_string()
                                 .starts_with(DEBUG_COMMAND_TRIGGER)
+                                && run_debug_command(connection, lua_player, events, &chat_message.message).await
                             {
-                                let msg = chat_message.message.to_string();
-                                let parts: Vec<&str> = msg.split(' ').collect();
-                                let command_name = &parts[0][1..];
-
-                                {
-                                    let lua = connection.lua.lock();
-                                    let state = lua.0.app_data_ref::<KawariLuaState>().unwrap();
-
-                                    // If a Lua command exists, try using that first
-                                    if let Some(command_script) =
-                                        state.command_scripts.get(command_name)
-                                    {
-                                        let file_name = get_config()
-                                            .filesystem
-                                            .locate_script_file(command_script);
-
-                                        let mut run_script = || -> mlua::Result<()> {
-                                            lua.0.scope(|scope| {
-                                                    let connection_data = scope
-                                                    .create_userdata_ref_mut(lua_player)?;
-
-                                                    /* TODO: Instead of panicking we ought to send a message to the player
-                                                     * and the console log, and abandon execution. */
-                                                    lua.0.load(
-                                                        std::fs::read(&file_name).unwrap_or_else(|_| panic!("Failed to load script file {}!", file_name)),
-                                                    )
-                                                    .set_name("@".to_string() + &file_name)
-                                                    .exec()?;
-
-                                                    let required_rank = lua.0.globals().get("required_rank");
-                                                    if let Err(error) = required_rank {
-                                                        tracing::info!("Script is missing required_rank! Unable to run command, sending error to user. Additional information: {}", error);
-                                                        let func: Function =
-                                                        lua.0.globals().get("onCommandRequiredRankMissingError")?;
-                                                        func.call::<()>((error.to_string(), connection_data))?;
-                                                        return Ok(());
-                                                    }
-
-                                                    /* Reset state for future commands. Without this it'll stay set to the last value
-                                                     * and allow other commands that omit required_rank to run, which is undesirable. */
-                                                    lua.0.globals().set("required_rank", mlua::Value::Nil)?;
-
-                                                    if connection.player_data.character.gm_rank as u8 >= required_rank? {
-                                                        let mut func_args = Vec::new();
-                                                        if parts.len() > 1 {
-                                                            func_args = (parts[1..]).to_vec();
-                                                            tracing::info!("Args passed to Lua command {}: {:?}", command_name, func_args);
-                                                        } else {
-                                                            tracing::info!("No additional args passed to Lua command {}.", command_name);
-                                                        }
-                                                        let func: Function =
-                                                        lua.0.globals().get("onCommand")?;
-                                                        func.call::<()>((connection_data, func_args, String::default()))?;
-
-                                                        /* `command_sender` is an optional variable scripts can define to identify themselves in print messages.
-                                                         * It's okay if this global isn't set. We also don't care what its value is, just that it exists.
-                                                         * This is reset -after- running the command intentionally. Resetting beforehand will never display the command's identifier.
-                                                         */
-                                                        let command_sender: Result<mlua::prelude::LuaValue, mlua::prelude::LuaError> = lua.0.globals().get("command_sender");
-                                                        if command_sender.is_ok() {
-                                                            lua.0.globals().set("command_sender", mlua::Value::Nil)?;
-                                                        }
-                                                        Ok(())
-                                                    } else {
-                                                        tracing::info!("User with account_id {} tried to invoke GM command {} with insufficient privileges!",
-                                                                       connection.player_data.character.service_account_id, command_name);
-                                                        let func: Function =
-                                                        lua.0.globals().get("onCommandRequiredRankInsufficientError")?;
-                                                        func.call::<()>(connection_data)?;
-                                                        Ok(())
-                                                    }
-                                                })
-                                        };
-
-                                        if let Err(err) = run_script() {
-                                            tracing::warn!("Lua error in {file_name}: {:?}", err);
-                                        }
-
-                                        continue; // Don't send the message off anywhere
-                                    }
-                                }
-
-                                // Fallback to Rust implemented commands in ZoneConnection, but if this fails then
-                                if connection
-                                    .process_debug_commands(&chat_message.message, events)
-                                    .await
-                                {
-                                    continue; // Don't send the message off anywhere
-                                }
+                                continue; // Don't send the message off anywhere
                             }
 
                             // Send the message to the global server to be processed further
@@ -4111,6 +4025,100 @@ async fn process_packet(
     true
 }
 
+/// Runs a debug command (a chat message starting with DEBUG_COMMAND_TRIGGER): a Lua command script if one exists,
+/// otherwise the commands implemented in ZoneConnection. Returns true if the message was a command.
+async fn run_debug_command(
+    connection: &mut ZoneConnection,
+    lua_player: &mut LuaPlayer,
+    events: &mut Vec<(Box<dyn EventHandler>, Event)>,
+    message: &SeString,
+) -> bool {
+        let msg = message.to_string();
+        let parts: Vec<&str> = msg.split(' ').collect();
+        let command_name = &parts[0][1..];
+
+        {
+            let lua = connection.lua.lock();
+            let state = lua.0.app_data_ref::<KawariLuaState>().unwrap();
+
+            // If a Lua command exists, try using that first
+            if let Some(command_script) =
+                state.command_scripts.get(command_name)
+            {
+                let file_name = get_config()
+                    .filesystem
+                    .locate_script_file(command_script);
+
+                let mut run_script = || -> mlua::Result<()> {
+                    lua.0.scope(|scope| {
+                            let connection_data = scope
+                            .create_userdata_ref_mut(lua_player)?;
+
+                            /* TODO: Instead of panicking we ought to send a message to the player
+                             * and the console log, and abandon execution. */
+                            lua.0.load(
+                                std::fs::read(&file_name).unwrap_or_else(|_| panic!("Failed to load script file {}!", file_name)),
+                            )
+                            .set_name("@".to_string() + &file_name)
+                            .exec()?;
+
+                            let required_rank = lua.0.globals().get("required_rank");
+                            if let Err(error) = required_rank {
+                                tracing::info!("Script is missing required_rank! Unable to run command, sending error to user. Additional information: {}", error);
+                                let func: Function =
+                                lua.0.globals().get("onCommandRequiredRankMissingError")?;
+                                func.call::<()>((error.to_string(), connection_data))?;
+                                return Ok(());
+                            }
+
+                            /* Reset state for future commands. Without this it'll stay set to the last value
+                             * and allow other commands that omit required_rank to run, which is undesirable. */
+                            lua.0.globals().set("required_rank", mlua::Value::Nil)?;
+
+                            if connection.player_data.character.gm_rank as u8 >= required_rank? {
+                                let mut func_args = Vec::new();
+                                if parts.len() > 1 {
+                                    func_args = (parts[1..]).to_vec();
+                                    tracing::info!("Args passed to Lua command {}: {:?}", command_name, func_args);
+                                } else {
+                                    tracing::info!("No additional args passed to Lua command {}.", command_name);
+                                }
+                                let func: Function =
+                                lua.0.globals().get("onCommand")?;
+                                func.call::<()>((connection_data, func_args, String::default()))?;
+
+                                /* `command_sender` is an optional variable scripts can define to identify themselves in print messages.
+                                 * It's okay if this global isn't set. We also don't care what its value is, just that it exists.
+                                 * This is reset -after- running the command intentionally. Resetting beforehand will never display the command's identifier.
+                                 */
+                                let command_sender: Result<mlua::prelude::LuaValue, mlua::prelude::LuaError> = lua.0.globals().get("command_sender");
+                                if command_sender.is_ok() {
+                                    lua.0.globals().set("command_sender", mlua::Value::Nil)?;
+                                }
+                                Ok(())
+                            } else {
+                                tracing::info!("User with account_id {} tried to invoke GM command {} with insufficient privileges!",
+                                               connection.player_data.character.service_account_id, command_name);
+                                let func: Function =
+                                lua.0.globals().get("onCommandRequiredRankInsufficientError")?;
+                                func.call::<()>(connection_data)?;
+                                Ok(())
+                            }
+                        })
+                };
+
+                if let Err(err) = run_script() {
+                    tracing::warn!("Lua error in {file_name}: {:?}", err);
+                }
+
+                return true; // Don't send the message off anywhere
+            }
+        }
+
+        // Fallback to Rust implemented commands in ZoneConnection
+        connection.process_debug_commands(message, events).await
+}
+
 /// Process internal server messages.
 async fn process_server_msg(
     connection: &mut ZoneConnection,
@@ -4302,6 +4310,28 @@ async fn process_server_msg(
                 connection.send_ipc_from(from_actor_id, ipc).await;
             }
             FromServer::NewTasks(mut tasks) => connection.queued_tasks.append(&mut tasks),
+            FromServer::RunCommand(command) => {
+                tracing::info!(
+                    "Running command for {}: {command}",
+                    connection.player_data.character.name
+                );
+                let message = SeString::parse(command.as_bytes());
+                if !command.starts_with(DEBUG_COMMAND_TRIGGER)
+                    || !run_debug_command(connection, lua_player, events, &message).await
+                {
+                    tracing::warn!("Not a known command: {command}");
+                    connection
+                        .send_notice(&format!("Unknown command: {command}"))
+                        .await;
+                }
+
+                // Process what the command queued, like process_packet does after a client packet
+                lua_player.queued_tasks.append(&mut connection.queued_tasks);
+                if connection.process_lua_player(lua_player, events).await {
+                    connection.process_lua_player(lua_player, events).await;
+                }
+                lua_player.player_data = connection.player_data.clone();
+            }
             FromServer::NewStatusEffects(status_effects) => {
                 lua_player.status_effects = status_effects
             }

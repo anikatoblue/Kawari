@@ -691,6 +691,16 @@ impl UserData for LuaPlayer {
             this.unlock_classjob(classjob_id);
             Ok(())
         });
+        methods.add_method_mut(
+            "unlock_all_classjobs",
+            |_, this, (level, weapons): (u16, std::collections::HashMap<u8, Vec<u32>>)| {
+                this.queued_tasks.push(LuaTask::UnlockAllClassJobs {
+                    level,
+                    weapons: weapons.into_iter().collect(),
+                });
+                Ok(())
+            },
+        );
         methods.add_method_mut("set_level", |_, this, level: u16| {
             this.set_level(level);
             Ok(())

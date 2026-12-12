@@ -95,6 +95,8 @@ pub struct MessageInfo {
 pub enum FromServer {
     /// A chat message.
     Message(MessageInfo),
+    /// Run a chat command (e.g. a debug command) as if this player typed it. From the RunCommand custom IPC.
+    RunCommand(String),
     /// An actor has been spawned.
     ActorSpawn(ObjectId, SpawnKind),
     /// An actor moved to a new position.
@@ -487,6 +489,8 @@ pub enum ToServer {
     ReloadFestivals,
     /// For the SpawnBatteNpc custom IPC.
     SpawnBattleNpc(u32),
+    /// For the RunCommand custom IPC: the character's name and the command line.
+    RunCommand(String, String),
     /// Forcefully change the weather for this player's instance.
     ChangeWeather(ObjectId, u8),
     /// Give this player's homepoint to the server.

@@ -1453,3 +1453,7 @@ CustomIpcType:
   comment: Spawns a given battle NPC to the first client
   opcode: 19
   size: 4
+- name: RunCommand
+  comment: Runs a chat command (such as a debug command) as if the named online character had typed it
+  opcode: 20
+  size: 544

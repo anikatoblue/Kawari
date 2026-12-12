@@ -111,6 +111,9 @@ impl ZoneConnection {
                         self.send_inventory().await;
                     }
                 }
+                LuaTask::UnlockAllClassJobs { level, weapons } => {
+                    self.unlock_all_classjobs(*level, weapons).await;
+                }
                 LuaTask::ToggleInvisibility { invisible } => {
                     self.set_invisibility(*invisible).await;
                 }

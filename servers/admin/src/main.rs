@@ -203,6 +203,30 @@ async fn spawn_bnpc(Query(query): Query<Params>) -> String {
     String::default()
 }
 
+#[derive(Deserialize)]
+struct RunCommandParams {
+    /// The online character to run the command as.
+    character: String,
+    /// The command line, e.g. "!classjob 32".
+    command: String,
+}
+
+async fn run_command(Form(form): Form<RunCommandParams>) -> String {
+    // The world server runs it in that character's session (if they are online); there is no response.
+    if form.character.len() >= kawari::common::CHAR_NAME_MAX_LENGTH || form.command.len() >= 512 {
+        return "Character name or command too long.
+".to_string();
+    }
+    let _ = send_custom_world_packet(CustomIpcSegment::new(CustomIpcData::RunCommand {
+        name: form.character.clone(),
+        command: form.command.clone(),
+    }))
+    .await;
+
+    format!("Sent to {}: {}
+", form.character, form.command)
+}
+
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt::init();
@@ -214,6 +238,7 @@ async fn main() {
         .route("/characters", get(characters))
         .route("/service_accounts", get(service_accounts))
         .route("/spawn_bnpc", post(spawn_bnpc))
+        .route("/run_command", post(run_command))
         .nest_service("/static", ServeDir::new(web_static_dir!("")));
 
     let config = get_config();

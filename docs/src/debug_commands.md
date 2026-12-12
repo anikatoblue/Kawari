@@ -18,6 +18,7 @@ These special debug commands start with `!` and are custom to Kawari.
 | `!festival <id1> <id2> <id3> <id4>` | Sets the festival in the current zone. Multiple festivals can be set together to create interesting effects. |
 | `!finishevent` | Forcefully finishes the current event, useful if the script has an error and you're stuck talking to something. |
 | `!giveitems <id> [id ...]` | Gives you one of each listed item ID, e.g. a whole gear set in one line. |
+| `!alljobs [level]` | Unlocks every class and job at the given level (default 100), with the missing soul crystals and a level 1 weapon for each class/job that was still locked. Safe to run again. |
 | `!gate <id>` | Spawns a non-functional debug GATE. |
 | `!item <name>` | Gives you an item matching by name. |
 | `!itemlevel <level>` | Temporarily set your own item level. |
@@ -55,3 +56,14 @@ These special debug commands start with `!` and are custom to Kawari.
 | `!complete_duty` | Forcefully completes the current duty and makes the exit visible. |
 | `!aoetest <id>` | Spawns the AoE tester with a given action ID. |
 | `!delhouse` | Unconditionally deletes your personal estate from the database for testing purposes. |
+
+## Running commands from outside the game
+
+The admin server can run a command as an online character, exactly as if they had typed it in chat (the same rank
+checks apply, and replies go to their chat log):
+
+```
+curl --data-urlencode "character=Firstname Lastname" --data-urlencode "command=!alljobs" http://admin.ffxiv.localhost:21057/run_command
+```
+
+Nothing happens if the character is offline; the world server logs a warning instead.

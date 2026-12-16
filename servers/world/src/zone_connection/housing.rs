@@ -1,11 +1,15 @@
-use crate::ZoneConnection;
+use crate::{EstateMenuKind, EstateModifyDetails, InstanceQuery, ToServer, ZoneConnection};
 
 use kawari::{
-    common::{EstateType, HouseId, HouseUnit, HousingFlag, LogMessageType},
+    common::{
+        APARTMENT_PURCHASE_COST, EstateType, HouseId, HouseUnit, HousingFlag, LandData, LandFlag,
+        LogMessageType, SharedEstateFlag,
+    },
     config::get_config,
     ipc::zone::{
-        EstateProfile, EstateProfileIcon, HousingEstateGreeting, HousingWardInfo,
-        HousingWardSummaryItem, HousingWardSummaryItemFlags, PurchaseType, ServerZoneIpcData,
+        ActorControlCategory, ApartmentList, ApartmentListEntry, EstateProfile, EstateProfileIcon,
+        HousingEstateGreeting, HousingEstateName, HousingWardInfo, HousingWardSummaryItem,
+        HousingWardSummaryItemFlags, LogMessageTextParameters, PurchaseType, ServerZoneIpcData,
         ServerZoneIpcSegment, TenantType,
     },
 };
@@ -117,7 +121,6 @@ impl ZoneConnection {
                 HousingEstateGreeting {
                     id: house_id,
                     greeting,
-                    ..Default::default()
                 },
             ));
             self.send_ipc_self(ipc).await;
@@ -195,5 +198,402 @@ impl ZoneConnection {
         }
         let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::HousingWardInfo(info));
         self.send_ipc_self(ipc).await;
+    }
+
+    pub async fn modify_estate(&mut self, house_id: HouseId, details: EstateModifyDetails) {
+        let house_details;
+        {
+            let mut database = self.database.lock();
+            house_details = database.find_house(house_id)
+        }
+        let Some(house_details) = house_details else {
+            tracing::warn!(
+                "modify_estate: Unable to find house details for house {:?}",
+                house_id
+            );
+            self.send_eventlogmessage(None, LogMessageType::UnexpectedErrorOccurred, None)
+                .await;
+            return;
+        };
+
+        // TODO: Logic for FCs
+        if self.player_data.character.content_id != house_details.owner_id {
+            tracing::warn!(
+                "modify_estate: Player {} does not own this estate! Rejecting modifications!",
+                self.player_data.character.content_id
+            );
+            self.send_eventlogmessage(None, LogMessageType::UnexpectedErrorOccurred, None)
+                .await;
+            return;
+        }
+
+        if let Some(name) = details.name {
+            {
+                let mut database = self.database.lock();
+                database.set_estate_name(house_id, name.clone());
+            }
+
+            let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::LogMessageTextParameters(
+                LogMessageTextParameters {
+                    log_message: LogMessageType::EstateNameChanged as u32,
+                    text: name,
+                    ..Default::default()
+                },
+            ));
+            self.send_ipc_self(ipc).await;
+            return;
+        } else if let Some(greeting) = details.greeting {
+            {
+                let mut database = self.database.lock();
+                database.set_estate_greeting(house_id, greeting);
+            }
+
+            self.actor_control_self(ActorControlCategory::LogMessagePlayer {
+                log_message: LogMessageType::GreetingUpdated as u32,
+                param1: 0,
+                param2: 0,
+                param3: 0,
+                param4: 0,
+                param5: 0,
+            })
+            .await;
+            return;
+        } else if let Some((new_light_level, enable_ssao)) = details.light_level {
+            let updated_successfully;
+            let old_light_level;
+            {
+                let mut database = self.database.lock();
+                if let Some(mut estate_interior) = database.find_house_interior_details(house_id) {
+                    old_light_level = estate_interior.light_level;
+                    estate_interior.light_level = new_light_level as u8;
+                    estate_interior.enable_ssao = enable_ssao;
+                    database.modify_interior(house_id, Some(estate_interior), None);
+                    updated_successfully = true;
+                } else {
+                    tracing::warn!(
+                        "modify_estate: Unable to find interior details for estate {:?}",
+                        house_id
+                    );
+                    updated_successfully = false;
+                    old_light_level = 0;
+                };
+            }
+
+            if updated_successfully {
+                self.actor_control_self(ActorControlCategory::InteriorSettings {
+                    skip_light_level_message: old_light_level == (new_light_level as u8),
+                    light_level: new_light_level,
+                    enable_ssao,
+                })
+                .await;
+
+                self.broadcast_actor_control(ActorControlCategory::InteriorSettingsForObserver {
+                    light_level: new_light_level,
+                    enable_ssao,
+                })
+                .await;
+                return;
+            }
+        } else if let Some(_lock_status) = details.lock_status {
+            tracing::warn!("modify_estate: Changing the estate's locked status is unimplemented");
+        } else {
+            tracing::warn!("modify_estate: No parameters to modify were given!?");
+        }
+
+        self.send_eventlogmessage(None, LogMessageType::UnexpectedErrorOccurred, None)
+            .await;
+    }
+
+    /// Sends responses for estate editing menus that require server-side intervention to open.
+    pub async fn send_estate_editor_menu(&mut self, house_id: HouseId, which: EstateMenuKind) {
+        let house_details;
+        {
+            let mut database = self.database.lock();
+            house_details = database.find_house(house_id)
+        }
+        let Some(house_details) = house_details else {
+            tracing::warn!(
+                "modify_estate: Unable to find house details for house {:?}",
+                house_id
+            );
+            self.send_eventlogmessage(None, LogMessageType::UnexpectedErrorOccurred, None)
+                .await;
+            return;
+        };
+
+        // Don't need to do owner checks because modify_estate handles that: it doesn't really matter if the client can see public info
+        match which {
+            EstateMenuKind::Name => {
+                let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::HousingEstateName(
+                    HousingEstateName {
+                        id: house_id,
+                        name: house_details.house_name.clone(),
+                    },
+                ));
+                self.send_ipc_self(ipc).await;
+            }
+            EstateMenuKind::Greeting => {
+                let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::HousingEstateGreeting(
+                    HousingEstateGreeting {
+                        id: house_id,
+                        greeting: house_details.house_greeting.clone(),
+                    },
+                ));
+                self.send_ipc_self(ipc).await;
+            }
+        }
+    }
+
+    pub async fn send_apartment_list(&mut self, starting_index: u32) {
+        let ward_id;
+        let zone_id;
+        if let InstanceQuery::Ward { ward } = self.player_data.volatile.query {
+            ward_id = ward;
+            zone_id = self.player_data.volatile.zone_id as u16;
+        } else if let InstanceQuery::House { house_id } = self.player_data.volatile.query
+            && (house_id.is_apartment() || house_id.is_apartment_lobby())
+        {
+            ward_id = house_id.ward_index as u16;
+            zone_id = house_id.territory_type_id;
+        } else {
+            tracing::warn!(
+                "Can't send apartment list in areas that aren't wards or apartments/apartment lobbies"
+            );
+            return;
+        }
+
+        // TODO: Don't hardcode this, we can easily populate it now. But not until we implement buying apartments and work out the other issues of entering and exiting them first.
+        let mut apartments = vec![ApartmentListEntry::default(); ApartmentListEntry::COUNT];
+        apartments[0] = ApartmentListEntry {
+            resident_online_status_mask: self.get_online_status_mask(),
+            resident_zone_id: self.player_data.volatile.zone_id as u16,
+            resident_name: self.player_data.character.name.clone(),
+            apartment_description: "A test apartment provided to you by Kawari!".to_string(),
+            ..Default::default()
+        };
+
+        let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::ApartmentList(ApartmentList {
+            content_id: self.player_data.character.content_id as u64,
+            flags: 128,
+            ward_id,
+            zone_id,
+            world_id: self.config.world_id,
+            list_index: starting_index,
+            apartments,
+        }));
+        self.send_ipc_self(ipc).await;
+    }
+
+    pub async fn begin_apartment_removal(&mut self) {
+        let owned_housing;
+        {
+            let mut database = self.database.lock();
+            owned_housing =
+                database.find_owned_housing(self.player_data.character.content_id as u64, false);
+        }
+
+        if owned_housing.apartment.id != HouseId::default() {
+            self.handle
+                .send(ToServer::IsOkToVacateApartment(
+                    self.id,
+                    InstanceQuery::House {
+                        house_id: owned_housing.apartment.id,
+                    },
+                ))
+                .await;
+        } else {
+            tracing::warn!(
+                "Client {} attempted to delete their apartment when they don't own one!?",
+                self.player_data.character.content_id
+            );
+        }
+    }
+
+    pub async fn continue_apartment_removal(&mut self, can_proceed: bool) {
+        if can_proceed {
+            let apartment_id;
+            {
+                let mut database = self.database.lock();
+                let owned_housing = database
+                    .find_owned_housing(self.player_data.character.content_id as u64, false);
+                apartment_id = owned_housing.apartment.id;
+                database.remove_house(apartment_id, self.player_data.character.content_id as u64);
+            }
+
+            self.actor_control_self(ActorControlCategory::UnkHousingRelated2)
+                .await;
+
+            self.actor_control_self(ActorControlCategory::LogMessagePlayer {
+                log_message: LogMessageType::RoomVacated as u32,
+                param1: apartment_id.room_number as u32,
+                param2: 0,
+                param3: 0,
+                param4: 0,
+                param5: 0,
+            })
+            .await;
+
+            self.actor_control_self(ActorControlCategory::UnkHousingRelated1)
+                .await;
+
+            let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::UpdateLandData {
+                estate_type: EstateType::ApartmentRoom,
+                land_data: LandData::default(),
+            });
+            self.send_ipc_self(ipc).await;
+
+            self.actor_control_self(ActorControlCategory::MapMarkerUpdateBegin { flags: 1 })
+                .await;
+            self.actor_control_self(ActorControlCategory::MapMarkerUpdateEnd)
+                .await;
+
+            let is_subdivision = apartment_id.unit.apartment_division_plot_index == 1;
+            self.handle
+                .send(ToServer::ApartmentBuildingUpdated(
+                    self.player_data.character.actor_id,
+                    InstanceQuery::Ward {
+                        ward: apartment_id.ward_index as u16,
+                    },
+                    apartment_id.territory_type_id,
+                    false,
+                    is_subdivision,
+                ))
+                .await;
+        } else {
+            self.send_eventlogmessage(None, LogMessageType::AnotherPlayerStillInRoom, None)
+                .await;
+        }
+    }
+
+    pub async fn apartment_purchased(&mut self, estate_name_prefix: String) {
+        let owned_housing;
+        let lobby_house_id;
+        let first_open;
+        {
+            let mut database = self.database.lock();
+            owned_housing =
+                database.find_owned_housing(self.player_data.character.content_id as u64, false);
+
+            if let InstanceQuery::House { house_id } = self.player_data.volatile.query {
+                lobby_house_id = house_id;
+                let is_subdivision = lobby_house_id.unit.apartment_division_plot_index == 1;
+                first_open = database.find_first_vacant_apartment(
+                    house_id.territory_type_id,
+                    house_id.ward_index,
+                    is_subdivision,
+                );
+            } else {
+                lobby_house_id = HouseId::default();
+                first_open = None;
+            }
+        }
+
+        // If the player already has an apartment somehow or they're not in an apartment lobby, they're doing something fishy.
+        if owned_housing.apartment.id != HouseId::default() {
+            tracing::warn!(
+                "Player {} already owns an apartment with id {:?}!?",
+                self.player_data.character.content_id,
+                owned_housing.apartment.id
+            );
+            self.send_eventlogmessage(None, LogMessageType::NotAuthorizedToPurchasePlot, None)
+                .await;
+            return;
+        }
+
+        if !lobby_house_id.is_apartment_lobby() {
+            tracing::warn!(
+                "Player {} attempted to purchase an apartment from outside a lobby?!",
+                self.player_data.character.content_id
+            );
+            self.send_eventlogmessage(None, LogMessageType::CannotExecuteOutsideAptLobby, None)
+                .await;
+            return;
+        }
+
+        // Otherwise, if a room's open, go ahead and start the process.
+        if let Some(first_open) = first_open {
+            if !self.gil_spent_on_purchase(APARTMENT_PURCHASE_COST).await {
+                return;
+            }
+
+            // Send this currently unknown ACS
+            self.actor_control_self(ActorControlCategory::UnkHousingRelated2)
+                .await;
+
+            // Now repurpose the lobby's HouseId.
+            let mut new_apartment = lobby_house_id;
+            new_apartment.room_number = first_open;
+
+            self.actor_control_self(ActorControlCategory::LogMessagePlayer {
+                log_message: LogMessageType::RoomPurchased as u32,
+                param1: new_apartment.room_number as u32,
+                param2: 0,
+                param3: 0,
+                param4: 0,
+                param5: 0,
+            })
+            .await;
+
+            // Display the "APARTMENT ACQUIRED!" banner
+            let apartment_acquired_banner = 459; // TODO: Probably start an enum of useful ScreenImages like we have for LogMessageType
+            self.actor_control_self(ActorControlCategory::ShowScreenImage {
+                screen_image: apartment_acquired_banner,
+                target_actor_id: Default::default(),
+            })
+            .await;
+
+            let mut land_flags = LandFlag::ESTATE_HALL_BUILT | LandFlag::TELEPORTABLE;
+            let is_subdivision = lobby_house_id.unit.apartment_division_plot_index == 1;
+
+            if is_subdivision {
+                land_flags |= LandFlag::IS_IN_SUBDIVISION;
+            }
+
+            {
+                let mut database = self.database.lock();
+                let mut game_data = self.game_data.lock();
+                database.add_house(
+                    &mut game_data,
+                    new_apartment,
+                    self.player_data.character.content_id as u64,
+                );
+                let estate_name = format!("{}{}", estate_name_prefix, new_apartment.room_number);
+                database.set_estate_name(lobby_house_id, estate_name);
+            }
+
+            // If needed, tell the global server the apartment building is full, so it can update the map icons for people in the ward.
+            if (new_apartment.room_number + 1) >= 90 {
+                self.handle
+                    .send(ToServer::ApartmentBuildingUpdated(
+                        self.player_data.character.actor_id,
+                        InstanceQuery::Ward {
+                            ward: new_apartment.ward_index as u16,
+                        },
+                        new_apartment.territory_type_id,
+                        true,
+                        is_subdivision,
+                    ))
+                    .await;
+            }
+
+            // Finally, tell the client about their shiny new apartment.
+            let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::UpdateLandData {
+                estate_type: EstateType::ApartmentRoom,
+                land_data: LandData {
+                    id: new_apartment,
+                    land_flags,
+                    shared_estate_flags: SharedEstateFlag::default(),
+                },
+            });
+
+            self.send_ipc_self(ipc).await;
+        } else {
+            tracing::warn!(
+                "Player {} attempted to purchase an apartment, but the building was full!",
+                self.player_data.character.content_id
+            );
+            self.send_eventlogmessage(None, LogMessageType::NotAuthorizedToPurchasePlot, None)
+                .await;
+        }
     }
 }

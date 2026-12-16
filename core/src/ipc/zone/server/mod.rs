@@ -95,8 +95,9 @@ pub use free_company::FcHierarchy;
 
 mod actor_move;
 use crate::common::{
-    DeepDungeonRoomFlag, HandlerId, ObjectTypeId, Position, read_packed_position,
-    read_quantized_rotation, write_packed_position, write_quantized_rotation,
+    DeepDungeonRoomFlag, HandlerId, LONG_COMMENT_MAX_LENGTH, ObjectTypeId, Position,
+    SHORT_COMMENT_MAX_LENGTH, read_packed_position, read_quantized_rotation, write_packed_position,
+    write_quantized_rotation,
 };
 use crate::constants::{
     AVAILABLE_CLASSJOBS, COMPLETED_LEGACY_QUEST_BITMASK_SIZE, COMPLETED_LEVEQUEST_BITMASK_SIZE,
@@ -134,9 +135,6 @@ pub use estate_profile::*;
 
 mod plot_acquire_info;
 pub use plot_acquire_info::PlotAcquireInfo;
-
-mod housing_estate_greeting;
-pub use housing_estate_greeting::HousingEstateGreeting;
 
 mod trust_information;
 pub use trust_information::{TrustContent, TrustInformation};
@@ -208,6 +206,30 @@ pub use owned_housing::OwnedHousing;
 mod inventory_action_ack;
 pub use inventory_action_ack::{InventoryActionAck, InventoryActionAckAction, TradingAction};
 
+mod update_house;
+pub use update_house::UpdateHouse;
+
+mod housing_estate_name;
+pub use housing_estate_name::HousingEstateName;
+
+mod housing_estate_guest_access_settings;
+pub use housing_estate_guest_access_settings::HousingEstateGuestAccessSettings;
+
+mod housing_estate_tenants;
+pub use housing_estate_tenants::{EstateTenant, HousingEstateTenants};
+
+mod housing_estate_tags;
+pub use housing_estate_tags::HousingEstateTags;
+
+mod housing_estate_rightholders;
+pub use housing_estate_rightholders::HousingEstateRightsholders;
+
+mod log_message_text_parameters;
+pub use log_message_text_parameters::LogMessageTextParameters;
+
+mod log_message_target_text_parameters;
+pub use log_message_target_text_parameters::LogMessageTargetTextParameters;
+
 use crate::common::{
     CHAR_NAME_MAX_LENGTH, ContainerType, ItemOperationKind, ObjectId, read_bool_from, read_string,
     write_bool_as, write_string,
@@ -226,7 +248,9 @@ use crate::ipc::{
 };
 
 use crate::ipc::zone::social_list::{FriendGroupIconInfo, GrandCompany};
-use crate::ipc::zone::{ActionType, InviteReply, InviteType, InviteUpdateType, SearchInfo};
+use crate::ipc::zone::{
+    ActionType, HousingEstateGreeting, InviteReply, InviteType, InviteUpdateType, SearchInfo,
+};
 
 pub type ServerZoneIpcSegment =
     IpcSegment<ServerIpcSegmentHeader<ServerZoneIpcType>, ServerZoneIpcType, ServerZoneIpcData>;
@@ -492,11 +516,11 @@ pub enum ServerZoneIpcData {
     SetOnlineStatus(OnlineStatusMask),
     FreeCompanyGreeting {
         unk: u8, // TODO: What is this? Seems to commonly be 0x01 or 0x02. Could this opcode be used as a general updater? Needs more research.
-        #[brw(pad_size_to = 192)]
-        #[br(count = 192)]
+        #[brw(pad_size_to = LONG_COMMENT_MAX_LENGTH)]
+        #[br(count = LONG_COMMENT_MAX_LENGTH)]
         #[br(map = read_string)]
         #[bw(map = write_string)]
-        #[brw(pad_after = 7)]
+        #[brw(pad_after = 6)]
         message: String,
     },
     CharaInfoFromContentIds {
@@ -977,12 +1001,12 @@ pub enum ServerZoneIpcData {
         /// The requested player's home world. Index into the World Excel sheet.
         world_id: u16,
         /// The requested player's search comment.
-        #[brw(pad_size_to = 60)]
-        #[br(count = 60)]
+        #[brw(pad_size_to = SHORT_COMMENT_MAX_LENGTH)]
+        #[br(count = SHORT_COMMENT_MAX_LENGTH)]
         #[br(map = read_string)]
         #[bw(map = write_string)]
         comment: String,
-        unk2: [u8; 157], // also seems empty
+        unk2: [u8; 156], // also seems empty
         /// The requested player's Grand Company rank.
         grand_company_rank: u8,
         unk3: [u8; 2], // probably also empty
@@ -1425,9 +1449,9 @@ pub enum ServerZoneIpcData {
         unk18: u32,
         item_ids: [u32; 12],
         timestamp: u32,
-        #[brw(pad_after = 132)] // empty? maybe?
-        #[brw(pad_size_to = 60)]
-        #[br(count = 60)]
+        #[brw(pad_after = 131)] // empty? maybe?
+        #[brw(pad_size_to = SHORT_COMMENT_MAX_LENGTH)]
+        #[br(count = SHORT_COMMENT_MAX_LENGTH)]
         #[br(map = read_string)]
         #[bw(map = write_string)]
         comment: String,
@@ -1503,6 +1527,14 @@ pub enum ServerZoneIpcData {
         handler_id: HandlerId,
         unk1: [u8; 36],
     },
+    UpdateHouse(UpdateHouse),
+    HousingEstateName(HousingEstateName),
+    HousingEstateGuestAccessSettings(HousingEstateGuestAccessSettings),
+    HousingEstateTenants(HousingEstateTenants),
+    HousingEstateTags(HousingEstateTags),
+    HousingEstateRightsholders(HousingEstateRightsholders),
+    LogMessageTextParameters(LogMessageTextParameters),
+    LogMessageTargetTextParameters(LogMessageTargetTextParameters),
 }
 
 #[cfg(test)]

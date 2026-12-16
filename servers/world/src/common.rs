@@ -31,7 +31,7 @@ use kawari::{
             InviteReply, InviteType, OnlineStatus, PartyMemberEntry, PartyMemberPositions,
             PartyUpdateStatus, PlayerVisibility, PrepareZoningFlag, ReadyCheckReply,
             ServerZoneIpcSegment, SpawnNpc, SpawnObject, SpawnPlayer, SpawnTreasure, StrategyBoard,
-            StrategyBoardUpdate, WaymarkPlacementMode, WaymarkPosition, WaymarkPreset,
+            StrategyBoardUpdate, UpdateHouse, WaymarkPlacementMode, WaymarkPosition, WaymarkPreset,
             ZoneDiceRollResult,
         },
     },
@@ -249,6 +249,8 @@ pub enum FromServer {
     ChatDiceRoll(ObjectId, ChatDiceRollResult),
     /// Inform the zone connection that someone (or their own player) in the vicinity sent a dice roll.
     ZoneDiceRoll(ObjectId, Position, ZoneDiceRollResult),
+    /// Inform the zone connection if it's okay to vacate their apartment (no instance of it found).
+    VacateApartmentReply(bool),
 }
 
 #[derive(Debug, Clone)]
@@ -323,7 +325,7 @@ pub enum ToServer {
     /// The player loses an effect.
     LoseEffect(ClientId, ObjectId, u16, u16, ObjectId),
     /// Warp with the specified id.
-    Warp(ObjectId, WarpInfo),
+    Warp(ObjectId, WarpInfo, Option<InstanceQuery>),
     /// Ready to spawn the player (this happens during initrequest)
     ReadySpawnPlayer(
         ClientId,
@@ -495,6 +497,12 @@ pub enum ToServer {
     ChangeWeather(ObjectId, u8),
     /// Give this player's homepoint to the server.
     SetHomepoint(ObjectId, i32),
+    /// The client updated their housing exterior and people in the ward need to know about it.
+    UpdateHouseExterior(ObjectId, UpdateHouse),
+    /// The client initiated apartment destruction and we need to ensure nobody is left inside (i.e., there's no instance with their HouseId).
+    IsOkToVacateApartment(ClientId, InstanceQuery),
+    /// The client performed an action that updates the apartment building in a ward.
+    ApartmentBuildingUpdated(ObjectId, InstanceQuery, u16, bool, bool),
 }
 
 #[derive(Clone, Debug)]
@@ -628,4 +636,20 @@ impl Default for WarpInfo {
             flags: Default::default(),
         }
     }
+}
+
+/// Kawari-internal type used to determine which housing menu we need to show. Some menus require server-side intervention to open.
+#[derive(Debug)]
+pub enum EstateMenuKind {
+    Name,
+    Greeting,
+}
+
+/// Kawari-internal type used to modify a housing estate's details in a common function.
+#[derive(Default, Clone, Debug)]
+pub struct EstateModifyDetails {
+    pub name: Option<String>,
+    pub greeting: Option<String>,
+    pub light_level: Option<(u32, bool)>,
+    pub lock_status: Option<bool>,
 }

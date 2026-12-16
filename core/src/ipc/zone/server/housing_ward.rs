@@ -99,7 +99,7 @@ pub struct WardMapInfo {
 #[binrw]
 #[brw(repr = u8)]
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum ApartmentBuildingState {
     #[default]
     None = 0,
@@ -107,6 +107,8 @@ pub enum ApartmentBuildingState {
     IsFull = 1,
     /// The apartment building has the player's apartment.
     IsOwn = 2,
+    /// The apartment building is both full and has the player's apartment.
+    IsOwnAndFull = 3,
 }
 
 #[binrw]

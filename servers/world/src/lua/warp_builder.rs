@@ -2,6 +2,7 @@ use mlua::{FromLua, Lua, LuaSerdeExt, UserData, UserDataMethods, Value};
 
 use kawari::{
     common::{HouseId, Position, WarpType},
+    config::get_config,
     ipc::zone::{PlayerVisibility, PrepareZoningFlag},
 };
 
@@ -16,7 +17,7 @@ pub struct WarpBuilder {
     rotation: Option<f32>,
     territory_type: Option<u16>,
     pop_range: Option<u32>,
-    house: Option<u32>,
+    house: Option<HouseId>,
     warp: Option<u32>,
 }
 
@@ -42,8 +43,8 @@ impl WarpBuilder {
                 };
             }
         }
-        if self.house.is_some() {
-            info.target = WarpTarget::House(HouseId::default()); // TODO: placeholder
+        if let Some(house) = self.house {
+            info.target = WarpTarget::House(house);
         }
         if let Some((territory_type_id, pop_range_id, ward)) = self.housing_ward {
             info.target = WarpTarget::HousingWard {
@@ -110,10 +111,31 @@ impl UserData for WarpBuilder {
             this.pop_range = Some(id);
             Ok(())
         });
-        methods.add_method_mut("to_house", |_, this, id: u32| {
-            this.house = Some(id);
-            Ok(())
-        });
+        methods.add_method_mut(
+            "to_house",
+            |_, this, (zone_id, ward_index, plot_index): (u16, u8, u8)| {
+                let config = get_config();
+                let house_id =
+                    HouseId::from_plot_ids(zone_id, ward_index, plot_index, config.world.world_id);
+                this.house = Some(house_id);
+                Ok(())
+            },
+        );
+        methods.add_method_mut(
+            "to_apartment",
+            |_, this, (zone_id, ward_index, room_number, in_subdivision): (u16, u8, u16, bool)| {
+                let config = get_config();
+                let house_id = HouseId::from_apartment_ids(
+                    zone_id,
+                    ward_index,
+                    room_number,
+                    config.world.world_id,
+                    in_subdivision,
+                );
+                this.house = Some(house_id);
+                Ok(())
+            },
+        );
         methods.add_method_mut("to_warp", |_, this, id: u32| {
             this.warp = Some(id);
             Ok(())
@@ -296,20 +318,52 @@ mod tests {
 
     #[test]
     fn test_build_house() {
+        use kawari::config::get_config;
         let lua = KawariLua::new();
+        let world_id = get_config().world.world_id;
 
         assert_eq!(
             lua.0
                 .load(
                     r#"local builder = WarpBuilder()
-                       builder:to_house(1)
+                       builder:to_house(65535, 0, 0)
                        return builder"#
                 )
                 .call::<WarpBuilder>(())
                 .unwrap()
                 .build(),
             WarpInfo {
-                target: WarpTarget::House(HouseId::default()),
+                target: WarpTarget::House(HouseId::from_plot_ids(65535, 0, 0, world_id)),
+                vfx_id: 0,
+                loading_screen_vfx_id: 0,
+                warp_type: WarpType::Normal,
+                player_visibility: PlayerVisibility::Keep,
+                fade_out_length: 1,
+                flags: PrepareZoningFlag::default()
+            },
+        );
+    }
+
+    #[test]
+    fn test_build_apartment() {
+        use kawari::config::get_config;
+        let lua = KawariLua::new();
+        let world_id = get_config().world.world_id;
+
+        assert_eq!(
+            lua.0
+                .load(
+                    r#"local builder = WarpBuilder()
+                       builder:to_apartment(65535, 0, 0, false)
+                       return builder"#
+                )
+                .call::<WarpBuilder>(())
+                .unwrap()
+                .build(),
+            WarpInfo {
+                target: WarpTarget::House(HouseId::from_apartment_ids(
+                    65535, 0, 0, world_id, false
+                )),
                 vfx_id: 0,
                 loading_screen_vfx_id: 0,
                 warp_type: WarpType::Normal,

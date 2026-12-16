@@ -9,15 +9,14 @@ use crate::{
 };
 use kawari::{
     common::{
-        EstateType, FestivalId, HandlerId, HousingFlag, PlotState, Position, TerritoryIntendedUse,
-        WarpType, internal_housing_row, timestamp_secs,
+        EstateType, FestivalId, HandlerId, HouseId, HouseUnit, HousingFlag, PlotState, Position,
+        TerritoryIntendedUse, WarpType, timestamp_secs,
     },
     constants::OBFUSCATION_ENABLED_MODE,
     ipc::zone::{
-        ActorControlCategory, ApartmentBuildingState, Condition, DutyFinderSetting, Furniture,
-        FurnitureList, House, HouseList, ServerZoneIpcData, ServerZoneIpcSegment,
-        UpdateMapMarkersForWardDivision, WardDivisionInfo, WardMapInfo, WardMapInfoFlags, ZoneInit,
-        ZoneInitFlags,
+        ActorControlCategory, Condition, DutyFinderSetting, Furniture, FurnitureList, House,
+        HouseList, ServerZoneIpcData, ServerZoneIpcSegment, UpdateMapMarkersForWardDivision,
+        WardDivisionInfo, WardMapInfo, WardMapInfoFlags, ZoneInit, ZoneInitFlags,
     },
     packet::{ConnectionState, PacketSegment, ScramblerKeyGenerator, SegmentData, SegmentType},
 };
@@ -270,13 +269,14 @@ impl ZoneConnection {
         if lua_zone.intended_use == TerritoryIntendedUse::HousingIndoor
             && let InstanceQuery::House { house_id } = lua_zone.query
         {
-            // TODO: Reject doing anything if we entered an apartment lobby and somehow enter this code; those never have furniture and should be TerritoryIntendedUse::HousingIndoor too
             let interior_details;
             let mut interior_furniture;
+            let estate_type;
             {
                 let mut db = self.database.lock();
                 interior_details = db.find_house_interior_details(house_id);
                 interior_furniture = db.find_house_furniture(house_id, true, false);
+                estate_type = db.find_estate_type(house_id);
             }
 
             self.send_ipc_self(ServerZoneIpcSegment::new(
@@ -284,25 +284,34 @@ impl ZoneConnection {
             ))
             .await;
 
-            // TODO: Limit this by interior size soon...
-            for index in 0..6 {
-                let mut furniture: Vec<Furniture> = Vec::new();
-                // Take up to 100 items.
-                furniture.extend(
-                    interior_furniture
-                        .drain(0..std::cmp::min(interior_furniture.len(), Furniture::COUNT)),
-                );
+            // Apartment lobbies never have player-placed furniture
+            if !house_id.is_apartment_lobby() {
+                // TODO: Limit this by interior size soon...
+                for index in 0..6 {
+                    let mut furniture: Vec<Furniture> = Vec::new();
+                    // Take up to 100 items.
+                    furniture.extend(
+                        interior_furniture
+                            .drain(0..std::cmp::min(interior_furniture.len(), Furniture::COUNT)),
+                    );
 
-                self.send_ipc_self(ServerZoneIpcSegment::new(ServerZoneIpcData::FurnitureList(
-                    FurnitureList {
-                        id: house_id,
-                        count: 6,
-                        index,
-                        estate_type: EstateType::ApartmentRoom,
-                        unk2: 100, // Indoors
-                        furniture,
-                    },
-                )))
+                    self.send_ipc_self(ServerZoneIpcSegment::new(
+                        ServerZoneIpcData::FurnitureList(FurnitureList {
+                            id: house_id,
+                            count: 6,
+                            index,
+                            estate_type,
+                            unk2: 100, // Indoors
+                            furniture,
+                        }),
+                    ))
+                    .await;
+                }
+            } else {
+                self.actor_control_self(ActorControlCategory::SetHousingInteriorKind {
+                    house_id,
+                    estate_type,
+                })
                 .await;
             }
         }
@@ -330,19 +339,18 @@ impl ZoneConnection {
         // First, send some house info!
         let mut houses = [House::default(); 30];
         let mut division_map_markers = [WardMapInfo::default(); 30];
-        let division_info = WardDivisionInfo {
-            apartment_building_state: ApartmentBuildingState::IsOwn, // TODO: Get our actual apartment state from the db
-            ward_division,
-        };
 
         let furniture;
+        let (main_apt_state, sub_apt_state);
         {
             let mut database = self.database.lock();
             let mut gamedata = self.game_data.lock();
             let all_houses = database.find_houses_in_ward(&mut gamedata, zone_id, ward_id);
             // TODO: Furniture is always empty for now, see database/housing.rs
             furniture = database.find_furniture_in_ward(zone_id, ward_id, ward_division);
-
+            (main_apt_state, sub_apt_state) = database
+                .find_apartment_building_states(zone_id, ward_id as u8)
+                .unwrap_or_default();
             // First get the ranges of the division we're entering, and the opposite division we're NOT entering.
             // `database.find_houses_in_ward` returns all 60 plots in order, so we can safely divide it up in halves.
             let (main_range, opposite_range) = if ward_division == WardDivision::SubDivision {
@@ -359,7 +367,7 @@ impl ZoneConnection {
                 .iter()
                 .zip(division_map_markers.iter_mut())
             {
-                let mut flags = if house.status != PlotState::UnownedLand {
+                let mut flags = if house.status != PlotState::UnownedLandOrApartmentsFull {
                     WardMapInfoFlags::HAS_OWNER
                 } else {
                     WardMapInfoFlags::default()
@@ -377,31 +385,44 @@ impl ZoneConnection {
             }
         }
 
-        let Some(land_id) = internal_housing_row(zone_id) else {
-            tracing::error!(
-                "populate_ward: attempted to find an internal housing row for non-housing zone {zone_id}!?"
-            );
-            // TODO: Send blank info? What should we do in this error state?
-            return;
+        let ward_base_id = HouseId {
+            ward_index: ward_id as u8,
+            territory_type_id: zone_id,
+            world_id: self.config.world_id,
+            room_number: 0,
+            unit: HouseUnit {
+                apartment_division_plot_index: 0,
+                apartment_flag: false,
+            },
+            unk1: 0,
+        };
+
+        let division_info = WardDivisionInfo {
+            apartment_building_state: main_apt_state,
+            ward_division,
         };
 
         self.send_ipc_self(ServerZoneIpcSegment::new(ServerZoneIpcData::HouseList(
             HouseList {
-                land_id: land_id as u16,
-                ward: ward_id,
-                territory_type_id: zone_id,
-                world_id: self.config.world_id,
+                ward_base_id,
                 division_info,
                 houses,
             },
         )))
         .await;
 
+        // We want the *opposite* division because HouseList already updates the division we're in.
+        let opposite_division = match ward_division {
+            WardDivision::MainDivision => WardDivision::SubDivision,
+            WardDivision::SubDivision => WardDivision::MainDivision,
+            _ => unreachable!(), // In theory, anyway...
+        };
+
         self.send_ipc_self(ServerZoneIpcSegment::new(
             ServerZoneIpcData::UpdateMapMarkersForWardDivision(UpdateMapMarkersForWardDivision {
                 ward_division_info: WardDivisionInfo {
-                    apartment_building_state: ApartmentBuildingState::None, // TODO: Get the apartment state for the opposite division
-                    ward_division,
+                    apartment_building_state: sub_apt_state,
+                    ward_division: opposite_division,
                 },
                 info: division_map_markers,
             }),
@@ -425,7 +446,7 @@ impl ZoneConnection {
     }
 
     /// Handles anything that needs to happen before warping like teleport offers.
-    pub async fn warp(&mut self, warp: WarpInfo, zone: &LuaZone) {
+    pub async fn warp(&mut self, warp: WarpInfo, zone: &LuaZone, query: Option<InstanceQuery>) {
         if let WarpTarget::Aetheryte(id) = &warp.target {
             if self.can_offer_teleport(*id) {
                 let teleport_info = TeleportQuery {
@@ -456,7 +477,11 @@ impl ZoneConnection {
         }
 
         self.handle
-            .send(ToServer::Warp(self.player_data.character.actor_id, warp))
+            .send(ToServer::Warp(
+                self.player_data.character.actor_id,
+                warp,
+                query,
+            ))
             .await;
     }
 
@@ -502,6 +527,7 @@ impl ZoneConnection {
                     ..Default::default()
                 },
                 lua_zone,
+                Some(old_location.query),
             )
             .await;
         }

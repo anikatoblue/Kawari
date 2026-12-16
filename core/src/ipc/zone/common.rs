@@ -1,8 +1,11 @@
 use binrw::binrw;
+use bitflags::bitflags;
 use strum_macros::FromRepr;
 
 #[cfg(feature = "server")]
 use serde_derive::{Deserialize, Serialize};
+
+use crate::common::{HouseId, LONG_COMMENT_MAX_LENGTH, read_string, write_string};
 
 #[binrw]
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -58,7 +61,7 @@ pub enum FellowshipActivityTag {
 #[binrw]
 #[repr(u8)]
 #[brw(repr = u8)]
-#[derive(Clone, Copy, Debug, Default, FromRepr)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, FromRepr)]
 #[cfg_attr(feature = "server", derive(Deserialize, Serialize))]
 pub enum HousingAppealTag {
     #[default]
@@ -182,4 +185,58 @@ pub enum AvailabilityType {
 
     /// Plot participated in lottery cycle, no more bidding allowed.
     InResultsPeriod = 2,
+}
+
+/// Contains the greeting text for a specific occupied plot.
+#[binrw]
+#[derive(Debug, Default, Clone)]
+pub struct HousingEstateGreeting {
+    pub id: HouseId,
+
+    #[brw(pad_size_to = LONG_COMMENT_MAX_LENGTH)]
+    #[br(count = LONG_COMMENT_MAX_LENGTH)]
+    #[br(map = read_string)]
+    #[bw(map = write_string)]
+    #[brw(pad_after = 7)]
+    pub greeting: String,
+}
+
+#[binrw]
+#[derive(Clone, Copy, Eq, PartialEq, Default)]
+pub struct EstateRightsholdersEnabledFlag(u8);
+
+bitflags! {
+    impl EstateRightsholdersEnabledFlag : u8 {
+        const MAIN_RIGHTSHOLDER = 0x1;
+        const SECONDARY_RIGHTSHOLDER_FIRST = 0x2;
+        const SECONDARY_RIGHTSHOLDER_SECOND = 0x4;
+        const SECONDARY_RIGHTSHOLDER_THIRD = 0x8;
+        /// Always enabled.
+        const UNKOWN_RIGHTSHOLDER = 0x10;
+    }
+}
+
+impl std::fmt::Debug for EstateRightsholdersEnabledFlag {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        bitflags::parser::to_writer(self, f)
+    }
+}
+
+#[binrw]
+#[derive(Clone, Copy, Eq, PartialEq, Default)]
+pub struct OptionalExteriorFixtureFlag(u8);
+
+bitflags! {
+    impl OptionalExteriorFixtureFlag : u8 {
+        const ROOF_DECORATION = 0x1;
+        const EXTERIOR_WALL_DECORATION = 0x2;
+        const PLACARD = 0x4;
+        const FENCE = 0x8;
+    }
+}
+
+impl std::fmt::Debug for OptionalExteriorFixtureFlag {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        bitflags::parser::to_writer(self, f)
+    }
 }

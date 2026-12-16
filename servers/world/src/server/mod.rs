@@ -43,7 +43,7 @@ use crate::{
 };
 use kawari::{
     common::{
-        AUTO_ATTACK_RATE, CharacterMode, DEAD_DESPAWN_TIME, MAX_SPAWNED_ACTORS,
+        AUTO_ATTACK_RATE, CharacterMode, DEAD_DESPAWN_TIME, LogMessageType, MAX_SPAWNED_ACTORS,
         MAX_SPAWNED_OBJECTS, MOB_RESPAWN_TIME, ObjectId, ObjectTypeId, ObjectTypeKind, Position,
         WarpType, determine_initial_pop_range, euler_to_direction,
     },
@@ -419,15 +419,20 @@ fn server_logic_tick(
                     // Send log message
                     {
                         let log_message = if is_in_duel_area {
-                            2692 // Duels permitted in current area.
+                            LogMessageType::DuelsPermittedInCurrentArea as u32
                         } else {
-                            2693 // Duels not permitted in current area.
+                            LogMessageType::DuelsNotPermittedInCurrentArea as u32
                         };
 
-                        let msg = FromServer::ActorControlSelf(ActorControlCategory::LogMessage {
-                            log_message,
-                            id: 0,
-                        });
+                        let msg =
+                            FromServer::ActorControlSelf(ActorControlCategory::LogMessagePlayer {
+                                log_message,
+                                param1: 0,
+                                param2: 0,
+                                param3: 0,
+                                param4: 0,
+                                param5: 0,
+                            });
                         if handle.send(msg).is_err() {
                             // TODO: remove as needed
                             //self.to_remove.push(id);
@@ -1081,6 +1086,7 @@ pub async fn server_main_loop(
             network.clone(),
             game_data.clone(),
             lua.clone(),
+            database.clone(),
             &msg,
         );
         handled |= handle_action_messages(data.clone(), game_data.clone(), network.clone(), &msg);

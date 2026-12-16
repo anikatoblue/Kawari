@@ -370,6 +370,60 @@ impl ZoneConnection {
         self.finish_changing_class().await;
     }
 
+    /// Changes the class to match a newly equipped weapon, and does the same soul crystal swap as the client.
+    pub async fn change_class_and_soul_crystal_for_weapon(&mut self) {
+        // NOTE: This has to match client behavior exactly! See ItemOperation code for more details.
+
+        // If the soul crystal we're already wearing works with this weapon, it stays on and still decides the job.
+        let keep_soul_crystal;
+        {
+            let mut game_data = self.game_data.lock();
+            let equipped = &self.player_data.inventory.equipped;
+
+            let weapon_category = game_data.get_item_classjobcategory(equipped.main_hand.item_id);
+            let weapon_classjobs = game_data.get_applicable_classjobs(weapon_category as u16);
+
+            let soul_crystal = equipped.soul_crystal;
+            let soul_crystal_classjob = if soul_crystal.quantity > 0 {
+                game_data.get_applicable_classjob(soul_crystal.item_id)
+            } else {
+                None
+            };
+            keep_soul_crystal = soul_crystal_classjob
+                .is_some_and(|classjob| weapon_classjobs.contains(&(classjob as u8)));
+        }
+
+        if keep_soul_crystal {
+            tracing::info!("Keeping the current soul crystal, it works with the new weapon.");
+            self.change_class_based_on_soul_crystal().await;
+            return;
+        }
+
+        tracing::info!("Changing class based on weapon...");
+        self.change_class_based_on_weapon().await;
+        tracing::info!("- Result: {}", self.player_data.classjob.current_class);
+
+        let id;
+        {
+            let mut game_data = self.game_data.lock();
+            id = game_data.get_soul_crystal_item_id(self.player_data.classjob.current_class as u16);
+        }
+        if let Some(id) = id
+            && self.player_data.inventory.has_soul_crystal(id)
+        {
+            tracing::info!("*We* are equipping soul crystal {id} based on client behavior...");
+            self.player_data.inventory.equip_soul_crystal(id);
+
+            // Then re-check the soul crystal...
+            self.change_class_based_on_soul_crystal().await;
+        } else {
+            tracing::info!("*We* are unequipping the soul crystal based on client behavior...");
+            self.player_data
+                .inventory
+                .unequip_equipment(EquipSlot::SoulCrystal as u16);
+        }
+    }
+
     /// Changes the class based on the soul crystal equipped.
     pub async fn change_class_based_on_soul_crystal(&mut self) {
         // Then check the soul crystal:

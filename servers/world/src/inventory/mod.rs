@@ -15,6 +15,7 @@ use kawari::{
     config::get_config,
     ipc::zone::ItemInfo,
 };
+use physis::equipment::EquipSlot;
 use serde_derive::{Deserialize, Serialize};
 
 use kawari::ipc::zone::ItemOperation;
@@ -580,13 +581,16 @@ impl Inventory {
             // Find the soul crystal in the Armoury Chest.
             let armoury_slot = self.armoury_soul_crystal.get_slot(i);
             if armoury_slot.item_id == id && armoury_slot.quantity > 0 {
-                // Perform the swap.
+                // The client puts the old one into the first free slot while the new one is still in the Armoury Chest,
+                // so don't simply exchange the two or we will disagree on where the old one is.
+                self.unequip_equipment(EquipSlot::SoulCrystal as u16);
+
                 let operation = ItemOperation {
                     operation_type: ItemOperationKind::Exchange,
                     src_storage_id: ContainerType::ArmorySoulCrystal,
                     src_container_index: i,
                     dst_storage_id: ContainerType::Equipped,
-                    dst_container_index: 13,
+                    dst_container_index: EquipSlot::SoulCrystal as u16,
                     ..Default::default()
                 };
                 self.process_action(&operation);
@@ -611,7 +615,7 @@ impl Inventory {
         false
     }
 
-    /// Puts the equipment in `slot` back into the Armoury Chest.
+    /// Puts the equipment in `slot` back into the Armoury Chest, or into the inventory if that section is full.
     pub fn unequip_equipment(&mut self, slot: u16) {
         // NOTE: This has to match client behavior exactly! See ItemOperation code for more details.
 
@@ -620,12 +624,14 @@ impl Inventory {
             return;
         }
 
-        let destination_info = self.add_in_next_free_armory_slot(slot).unwrap();
-        self.add_in_slot(
-            *self.equipped.get_slot(slot),
-            &destination_info.container,
-            destination_info.slot,
-        );
+        let item = *self.equipped.get_slot(slot);
+        if let Some(destination_info) = self.add_in_next_free_armory_slot(slot) {
+            self.add_in_slot(item, &destination_info.container, destination_info.slot);
+        } else if self.add_in_empty_slot(item).is_none() {
+            // Leave it equipped, otherwise the item would be lost.
+            tracing::warn!("No space to unequip the item in slot {slot}!");
+            return;
+        }
 
         *self.equipped.get_slot_mut(slot) = Item::default();
     }
@@ -866,4 +872,65 @@ pub enum DesiredHousingInventoryPages {
     ExteriorStoreroom,
     Interior,
     InteriorStoreroom,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(item_id: u32) -> Item {
+        Item {
+            item_id,
+            quantity: 1,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn test_unequip_with_full_armoury() {
+        let body = EquipSlot::Body as u16;
+        let mut inventory = Inventory::default();
+        inventory.equipped.body = item(1);
+
+        // Goes to the Armoury Chest as long as there is room...
+        inventory.unequip_equipment(body);
+        assert!(inventory.equipped.body.is_empty_slot());
+        assert_eq!(inventory.armoury_body.get_slot(0).item_id, 1);
+
+        // ... then to the inventory ...
+        for slot in 0..inventory.armoury_body.max_slots() as u16 {
+            *inventory.armoury_body.get_slot_mut(slot) = item(2);
+        }
+        inventory.pages[0] = GenericStorage::new(ContainerType::Inventory0);
+        inventory.equipped.body = item(3);
+        inventory.unequip_equipment(body);
+        assert!(inventory.equipped.body.is_empty_slot());
+        assert_eq!(inventory.pages[0].get_slot(0).item_id, 3);
+
+        // ... and stays equipped if there's no space at all.
+        for page in &mut inventory.pages {
+            for slot in 0..page.max_slots() as u16 {
+                *page.get_slot_mut(slot) = item(2);
+            }
+        }
+        inventory.equipped.body = item(4);
+        inventory.unequip_equipment(body);
+        assert_eq!(inventory.equipped.body.item_id, 4);
+        assert_eq!(inventory.equipped.body.quantity, 1);
+    }
+
+    #[test]
+    fn test_equip_soul_crystal_swap() {
+        let mut inventory = Inventory::default();
+        inventory.equipped.soul_crystal = item(1);
+        *inventory.armoury_soul_crystal.get_slot_mut(0) = item(2);
+        *inventory.armoury_soul_crystal.get_slot_mut(2) = item(3);
+
+        // The old one goes into the first free slot, not into the one the new one came from.
+        inventory.equip_soul_crystal(3);
+        assert_eq!(inventory.equipped.soul_crystal.item_id, 3);
+        assert_eq!(inventory.armoury_soul_crystal.get_slot(0).item_id, 2);
+        assert_eq!(inventory.armoury_soul_crystal.get_slot(1).item_id, 1);
+        assert!(inventory.armoury_soul_crystal.get_slot(2).is_empty_slot());
+    }
 }

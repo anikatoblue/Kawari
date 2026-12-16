@@ -296,6 +296,27 @@ impl Inventory {
                 }
             }
             ItemOperationKind::Exchange | ItemOperationKind::Move => {
+                // If you equip something from your bags, the client puts the old equipment into the Armoury Chest instead of
+                // exchanging the two. If that section is full, this falls through to a normal exchange.
+                if action.dst_storage_id == ContainerType::Equipped
+                    && matches!(
+                        action.src_storage_id,
+                        ContainerType::Inventory0
+                            | ContainerType::Inventory1
+                            | ContainerType::Inventory2
+                            | ContainerType::Inventory3
+                    )
+                {
+                    let old_item = *self.equipped.get_slot(action.dst_container_index);
+                    if !old_item.is_empty_slot()
+                        && let Some(free_slot) =
+                            self.add_in_next_free_armory_slot(action.dst_container_index)
+                    {
+                        self.add_in_slot(old_item, &free_slot.container, free_slot.slot);
+                        *self.equipped.get_slot_mut(action.dst_container_index) = Item::default();
+                    }
+                }
+
                 let src_item;
 
                 // Clear existing item so add in next free slot checks work.
@@ -932,5 +953,43 @@ mod tests {
         assert_eq!(inventory.armoury_soul_crystal.get_slot(0).item_id, 2);
         assert_eq!(inventory.armoury_soul_crystal.get_slot(1).item_id, 1);
         assert!(inventory.armoury_soul_crystal.get_slot(2).is_empty_slot());
+    }
+
+    #[test]
+    fn test_equip_from_bags() {
+        let mut inventory = Inventory::default();
+        inventory.pages[0] = GenericStorage::new(ContainerType::Inventory0);
+        inventory.equipped.main_hand = item(1);
+        *inventory.pages[0].get_slot_mut(5) = item(2);
+        *inventory.armoury_main_hand.get_slot_mut(0) = item(3);
+
+        let equip_from = |storage_id, index| ItemOperation {
+            operation_type: ItemOperationKind::Exchange,
+            src_storage_id: storage_id,
+            src_container_index: index,
+            dst_storage_id: ContainerType::Equipped,
+            dst_container_index: EquipSlot::MainHand as u16,
+            ..Default::default()
+        };
+
+        // The old weapon goes into the Armoury Chest...
+        inventory.process_action(&equip_from(ContainerType::Inventory0, 5));
+        assert_eq!(inventory.equipped.main_hand.item_id, 2);
+        assert!(inventory.pages[0].get_slot(5).is_empty_slot());
+        assert_eq!(inventory.armoury_main_hand.get_slot(1).item_id, 1);
+
+        // ... but is exchanged if the new one comes from there ...
+        inventory.process_action(&equip_from(ContainerType::ArmoryWeapon, 0));
+        assert_eq!(inventory.equipped.main_hand.item_id, 3);
+        assert_eq!(inventory.armoury_main_hand.get_slot(0).item_id, 2);
+
+        // ... or if the Armoury Chest is full.
+        for slot in 0..inventory.armoury_main_hand.max_slots() as u16 {
+            *inventory.armoury_main_hand.get_slot_mut(slot) = item(4);
+        }
+        *inventory.pages[0].get_slot_mut(5) = item(5);
+        inventory.process_action(&equip_from(ContainerType::Inventory0, 5));
+        assert_eq!(inventory.equipped.main_hand.item_id, 5);
+        assert_eq!(inventory.pages[0].get_slot(5).item_id, 3);
     }
 }

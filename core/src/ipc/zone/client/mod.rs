@@ -811,15 +811,23 @@ pub enum ClientZoneIpcData {
         /// Indices into the containers. When irrelevant, it'll be -1
         container_index: [i16; 10],
     },
-    PurchaseApartment {
-        unk1: [u8; 40], // TODO: What is this? It has data in several spots but no clue what it is
-        /// A localised prefix string sent by the client for the default name of the estate, to be used in the form {prefix}{room_number}. For example, if the client's language is German, they would send "Wohnung", and the resulting estate name would look like "Wohnung1" if they owned an apartment numbered 1.
-        #[brw(pad_size_to = 23)]
-        #[br(count = 23)]
+    // This entire opcode is special-cased on its own behind an if statement in the client, so it's not really necessary to make this generic
+    EventReturnHandler8WithString {
+        handler_id: HandlerId,
+        scene: u16,
+        error_code: u8,
+        #[br(temp)]
+        #[bw(calc = params.len() as u8)]
+        num_results: u8,
+        #[brw(pad_size_to = std::mem::size_of::<i32>() * 8)]
+        #[br(count = num_results)]
+        params: Vec<i32>,
+        /// A string included with the params. When purchasing an apartment from an Apartment Caretaker, this will be a localised name prefix, e.g., "Apartment" in English.
+        #[brw(pad_size_to = CHAR_NAME_MAX_LENGTH)]
+        #[br(count = CHAR_NAME_MAX_LENGTH)]
         #[br(map = read_string)]
         #[bw(map = write_string)]
-        #[brw(pad_after = 9)] // Padding/garbage
-        estate_name_prefix: String,
+        string: String,
     },
 }
 

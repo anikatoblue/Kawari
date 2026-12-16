@@ -28,6 +28,9 @@ impl ApartmentCaretakerEventHandler {
     /// Apartments cannot be purchased in this building.
     const CANNOT_PURCHASE: u32 = 1;
 
+    /// The player opted to buy an apartment.
+    const DECISION_BUY_ROOM: i32 = 2;
+
     pub fn new() -> Self {
         Self {}
     }
@@ -52,14 +55,18 @@ impl EventHandler for ApartmentCaretakerEventHandler {
         );
     }
 
-    async fn on_return(
+    async fn on_return_with_string(
         &self,
         _event: &Event,
-        _connection: &mut ZoneConnection,
-        _scene: u16,
-        _results: &[i32],
+        connection: &mut ZoneConnection,
+        scene: u16,
+        results: &[i32],
+        string: String,
         player: &mut LuaPlayer,
     ) {
+        if (scene == 0) && (results[0] == Self::DECISION_BUY_ROOM) {
+            connection.apartment_purchased(string.clone()).await;
+        }
         player.finish_event(Vec::default());
     }
 

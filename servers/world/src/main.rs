@@ -4336,14 +4336,30 @@ async fn process_packet(
                         }
                         ClientZoneIpcData::RemodelExterior { .. } => {}
                         ClientZoneIpcData::RemodelInterior { .. } => {}
-                        ClientZoneIpcData::PurchaseApartment {
-                            estate_name_prefix, ..
+                        ClientZoneIpcData::EventReturnHandler8WithString {
+                            handler_id,
+                            scene,
+                            error_code,
+                            params,
+                            string,
                         } => {
-                            connection
-                                .apartment_purchased(estate_name_prefix.clone())
-                                .await;
-                            // We have to finish the event manually, because the server doesn't resume it again.
-                            connection.event_finish(events).await;
+                            tracing::info!(message = "Event with string returned", handler_id = %handler_id, error_code = error_code, scene = scene, params = ?params, string = ?string);
+
+                            if let Some(event) = events.last() {
+                                event
+                                    .0
+                                    .on_return_with_string(
+                                        &event.1,
+                                        connection,
+                                        *scene,
+                                        params,
+                                        string.clone(),
+                                        lua_player,
+                                    )
+                                    .await;
+                            } else {
+                                tracing::warn!("There's no current event to return from!");
+                            }
                         }
                         ClientZoneIpcData::Unknown { unk } => {
                             tracing::warn!(

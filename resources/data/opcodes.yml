@@ -1344,8 +1344,8 @@ ClientZoneIpcType:
   comment: Sent when the client changes their estate interior in the 'Remodel Interior' menu.
   opcode: 182
   size: 48
-- name: PurchaseApartment
-  comment: Sent when the client purchases an apartment from an Apartment Caretaker.
+- name: EventReturnHandler8WithString
+  comment: Sent when the client returns from an event like EventReturnHandler8, except a string is also provided in addition to result values. Seen at least when the client purchases an apartment from an Apartment Caretaker.
   opcode: 410
   size: 72
 ServerLobbyIpcType:

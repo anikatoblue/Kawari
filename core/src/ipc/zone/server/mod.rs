@@ -817,7 +817,8 @@ pub enum ServerZoneIpcData {
         content_id: u64,
         /// The actor id of the character that started the countdown.
         starter_actor_id: ObjectId,
-        unk: u16, // Could be a u8 with padding? Seems to always be 0x5B.
+        /// The world id of the character that started the countdown.
+        world_id: u16,
         /// The duration of the countdown in seconds.
         #[brw(pad_after = 3)]
         duration: u16,

@@ -553,6 +553,7 @@ impl Inventory {
 
         Self::prepare_items_in_container(&mut inventory.equipped, data);
         Self::prepare_items_in_container(&mut inventory.armoury_main_hand, data);
+        Self::prepare_items_in_container(&mut inventory.armoury_head, data);
         Self::prepare_items_in_container(&mut inventory.armoury_body, data);
         Self::prepare_items_in_container(&mut inventory.armoury_hands, data);
         Self::prepare_items_in_container(&mut inventory.armoury_legs, data);

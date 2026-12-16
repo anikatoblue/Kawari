@@ -232,14 +232,19 @@ impl ZoneConnection {
         self.update_class_info().await;
     }
 
+    /// Finishes a group of InventoryTransactions, which all must have been sent with the same `sequence`.
+    ///
+    /// The client only has room for 10 unfinished groups, and only frees one once it has received `packet_count` packets
+    /// for it (including this one.) When it runs out, it drops further transactions *and* ContainerInfos.
     pub async fn send_inventory_transaction_finish(
         &mut self,
+        sequence: u32,
         operation_type: ItemOperationKind,
         packet_count: u8,
     ) {
         let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::InventoryTransactionFinish {
-            sequence: self.player_data.item_sequence,
-            sequence_repeat: self.player_data.item_sequence,
+            sequence,
+            sequence_repeat: sequence,
             operation_type,
             unk1: 0,
             packet_count,
@@ -247,12 +252,14 @@ impl ZoneConnection {
             unk3: 0,
         });
         self.send_ipc_self(ipc).await;
-        self.player_data.item_sequence += 1;
     }
 
     /// Swaps two items from two (possibly different) containers and informs the client of this change.
+    ///
+    /// The `transaction_sequence` must be shared between all swaps that are part of the same operation, see `send_inventory_transaction_finish`.
     pub async fn swap_items(
         &mut self,
+        transaction_sequence: u32,
         src_container: ContainerType,
         src_index: u16,
         dst_container: ContainerType,
@@ -318,7 +325,7 @@ impl ZoneConnection {
 
         // And also update the current transaction
         let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::InventoryTransaction {
-            sequence: self.player_data.item_sequence,
+            sequence: transaction_sequence,
             operation_type: if was_empty {
                 ItemOperationKind::Move
             } else {

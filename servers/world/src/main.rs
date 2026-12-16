@@ -2669,6 +2669,11 @@ async fn process_packet(
                                 "Equipping gearset {gearset_index}: {:?}",
                                 containers.iter().zip(indices.iter()).collect::<Vec<_>>()
                             );
+                            // All of the swaps below belong to the same transaction, so they need to share a sequence.
+                            let transaction_sequence = connection.player_data.item_sequence;
+                            connection.player_data.item_sequence += 1;
+                            let mut num_transactions = 0;
+
                             // TODO: handle missing items, full inventory and such
                             for slot in 0..14 {
                                 let from_slot = indices[slot];
@@ -2699,12 +2704,14 @@ async fn process_packet(
                                     // If there is something equipped and a replacement for it, we must swap.
                                     connection
                                         .swap_items(
+                                            transaction_sequence,
                                             from_container,
                                             from_slot as u16,
                                             ContainerType::Equipped,
                                             slot as u16,
                                         )
                                         .await;
+                                    num_transactions += 1;
                                 } else if !from_item.is_empty_slot()
                                     && equipped_item.is_empty_slot()
                                 {
@@ -2712,12 +2719,14 @@ async fn process_packet(
                                     // TODO: be a little smarter about this maybe?
                                     connection
                                         .swap_items(
+                                            transaction_sequence,
                                             from_container,
                                             from_slot as u16,
                                             ContainerType::Equipped,
                                             slot as u16,
                                         )
                                         .await;
+                                    num_transactions += 1;
                                 } else if from_item.is_empty_slot()
                                     && !equipped_item.is_empty_slot()
                                 {
@@ -2734,12 +2743,14 @@ async fn process_packet(
                                     {
                                         connection
                                             .swap_items(
+                                                transaction_sequence,
                                                 ContainerType::Equipped,
                                                 slot as u16,
                                                 target_container_type,
                                                 free_slot,
                                             )
                                             .await;
+                                        num_transactions += 1;
                                     }
                                 }
                             }
@@ -2754,8 +2765,9 @@ async fn process_packet(
                             // And that we're done modifying the inventory.
                             connection
                                 .send_inventory_transaction_finish(
+                                    transaction_sequence,
                                     ItemOperationKind::EquipGearset,
-                                    3, // TODO: eh, make this more correct eventually
+                                    num_transactions + 1, // This packet counts too
                                 )
                                 .await;
 
@@ -2763,8 +2775,20 @@ async fn process_packet(
                             connection.send_equipped_inventory().await;
                             connection.inform_equip().await;
 
-                            // Change class as needed.
-                            connection.change_class_based_on_weapon().await;
+                            // Change class as needed. The soul crystal decides if there is one, as a weapon alone only
+                            // gives the base class (e.g. Gladiator instead of Paladin).
+                            if connection
+                                .player_data
+                                .inventory
+                                .equipped
+                                .soul_crystal
+                                .quantity
+                                > 0
+                            {
+                                connection.change_class_based_on_soul_crystal().await;
+                            } else {
+                                connection.change_class_based_on_weapon().await;
+                            }
 
                             // Then finally, resend stats.
                             connection.send_stats().await;

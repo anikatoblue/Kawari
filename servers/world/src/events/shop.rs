@@ -310,8 +310,13 @@ impl ShopEventHandler {
                 connection.send_ipc_self(ipc).await;
 
                 connection
-                    .send_inventory_transaction_finish(ItemOperationKind::UnkShop, 2)
+                    .send_inventory_transaction_finish(
+                        connection.player_data.item_sequence,
+                        ItemOperationKind::UnkShop,
+                        2,
+                    )
                     .await;
+                connection.player_data.item_sequence += 1;
 
                 connection
                     .send_item_obtained_message(

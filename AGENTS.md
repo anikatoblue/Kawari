@@ -6,8 +6,9 @@
 
 ## Version and Repository Baseline
 
-- **Confirmed:** Active branch: `docker-7.58h1`, rebased onto upstream `master`. The previous 7.55h2 deployment remains on `codex/docker-7.55h2`.
-- **Confirmed:** Kawari base commit: `21c70a5b2aafd7b0becc0d935208718c7dc79d7b` (2026-12-03).
+- **Confirmed:** Active branch: `docker-7.58h1`, kept up to date by merging upstream `master`. The previous 7.55h2 deployment remains on `codex/docker-7.55h2`.
+- **Confirmed:** Last merged upstream commit: `0fe3f2e22c45f49a703a250f9ec2a31f3ff77f01` (2026-12-14).
+- **Confirmed:** Upstream edits its only database migrations (`servers/world/migrations/current_world/up.sql` and `servers/login/migrations/current_login/up.sql`) in place, so an existing database never gets new columns. On every merge, diff those files, back up the state volume, and add missing columns by hand. The 2026-12-14 merge needed `house_interior.house_style INTEGER NOT NULL DEFAULT 1`.
 - **Confirmed:** Upstream remote: `https://codeberg.org/redstrate/Kawari.git`. The GitHub repository `redstrate/Kawari` is no longer updated.
 - **Confirmed:** Fork/origin: `https://github.com/anikatoblue/Kawari.git`.
 - **Confirmed:** Target game version: `2026.11.25.0000.0000` (7.58h1).

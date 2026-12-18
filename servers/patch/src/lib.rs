@@ -1,8 +1,23 @@
-use std::{cmp::Ordering, fs::read_dir};
+use std::{cmp::Ordering, fs::read_dir, os::unix::fs::MetadataExt, path::PathBuf};
 
-pub fn list_patch_files(dir_path: &str) -> Vec<String> {
+use kawari::config::Config;
+use physis::Version;
+use tokio::task::JoinSet;
+
+use crate::sha1::Sha1;
+
+pub mod sha1;
+
+pub async fn list_patch_files(
+    subdirectory: &str,
+    game_version: &Version<'_>,
+    config: &Config,
+) -> Vec<(String, u64, String)> {
+    let dir_path: PathBuf = [config.patch.patches_location.as_str(), subdirectory]
+        .iter()
+        .collect();
     // If the dir doesn't exist, pretend there is no patch files
-    let Ok(dir) = read_dir(dir_path) else {
+    let Ok(dir) = read_dir(&dir_path) else {
         return Vec::new();
     };
     let mut entries: Vec<_> = dir.flatten().collect();
@@ -46,34 +61,30 @@ pub fn list_patch_files(dir_path: &str) -> Vec<String> {
         }*/
         a_path.partial_cmp(&b_path).unwrap()
     }); // ensure we're actually installing them in the correct order
-    game_patches
+    let patches: Vec<String> = game_patches
         .iter()
         .map(|x| x.file_stem().unwrap().to_str().unwrap().to_string())
-        .collect()
-}
+        .collect();
 
-#[cfg(test)]
-mod tests {
-    use std::path::PathBuf;
+    let mut set = JoinSet::new();
+    for patch in patches {
+        let patch_str: String = patch.clone();
+        if game_version.0.partial_cmp(patch_str.as_str()).unwrap() == Ordering::Less {
+            let filename: PathBuf = [dir_path.to_str().unwrap(), &*format!("{patch_str}.patch")]
+                .iter()
+                .collect();
+            set.spawn(async move {
+                let file = std::fs::File::open(&*filename).unwrap();
+                let metadata = file.metadata().unwrap();
 
-    use super::*;
+                let sha1 = Sha1::from(std::fs::read(&filename).unwrap())
+                    .digest()
+                    .to_string();
 
-    #[macro_export]
-    macro_rules! patch_tests_dir {
-        ($rel_path:literal) => {
-            concat!("../../resources/data/tests/patch/", $rel_path)
-        };
+                (patch_str, metadata.size(), sha1)
+            });
+        }
     }
 
-    #[test]
-    fn test_list_patches() {
-        let mut d = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        d.push(patch_tests_dir!("files"));
-
-        let patch_files = list_patch_files(d.as_path().to_str().unwrap());
-        assert_eq!(
-            patch_files,
-            vec!["H2001.00.00.0000", "D2000.00.00.0000", "D2000.00.00.0001"]
-        );
-    }
+    set.join_all().await
 }

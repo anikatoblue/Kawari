@@ -7,7 +7,7 @@ use kawari::{
     ipc::zone::{EventType, GrandCompany, SceneFlags, ServerZoneIpcSegment},
     packet::PacketSegment,
 };
-use physis::savedata::chardat::CustomizeData;
+use physis::savedata::chardat::ARealmRebornCustomizeData;
 
 #[derive(Clone, Debug)]
 pub enum LuaTask {
@@ -186,7 +186,7 @@ pub enum LuaTask {
     },
     FinishDyeing,
     SetCustomize {
-        customize: CustomizeData,
+        customize: ARealmRebornCustomizeData,
     },
     ToServer(ToServer),
     GoToOldLocation {

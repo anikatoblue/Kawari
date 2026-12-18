@@ -1,6 +1,6 @@
 use binrw::binrw;
 use kawari_core_macro::opcode_data;
-use physis::savedata::chardat::CustomizeData;
+use physis::savedata::chardat::ARealmRebornCustomizeData;
 
 use super::OnlineStatusMask;
 pub use super::social_list::{SocialList, SocialListUIFlags, SocialListUILanguages};
@@ -1014,7 +1014,7 @@ pub enum ServerZoneIpcData {
         /// The requested player's class levels.
         classjob_levels: [(u16, u16); AVAILABLE_CLASSJOBS],
     },
-    SetPlayerCustomizeData(CustomizeData),
+    SetPlayerCustomizeData(ARealmRebornCustomizeData),
     CrossworldLinkshellsEx {
         #[brw(pad_before = 8)] // Seems to be empty/zeroes
         #[br(count = CrossworldLinkshellEx::COUNT)]
@@ -1411,7 +1411,7 @@ pub enum ServerZoneIpcData {
         ambient_lighting_color_blue: u8,
         ambient_lighting_color_brightness: u8,
         class_job_id: u8,
-        customize: CustomizeData,
+        customize: ARealmRebornCustomizeData,
         stain_ids1: [u8; 12],
         gear_visibility_flag: u8,
         top_border: u8,

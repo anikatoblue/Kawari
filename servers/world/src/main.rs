@@ -1444,7 +1444,12 @@ async fn process_packet(
                                     connection.send_ipc_self(ipc).await;
                                 }
                                 ClientTriggerCommand::RequestApartmentList { starting_index } => {
-                                    connection.send_apartment_list(starting_index).await;
+                                    let division = lua_player.zone_data.get_ward_division(
+                                        connection.player_data.volatile.position,
+                                    );
+                                    connection
+                                        .send_apartment_list(starting_index, division)
+                                        .await;
                                 }
                                 ClientTriggerCommand::SetInteriorSettings {
                                     level,
@@ -1921,6 +1926,22 @@ async fn process_packet(
                                 }
                                 ClientTriggerCommand::VacateApartment => {
                                     connection.begin_apartment_removal().await;
+                                }
+                                ClientTriggerCommand::RequestApartmentProfile {
+                                    zone_id,
+                                    ward_division,
+                                    ward_index,
+                                    apartment_room_number,
+                                    ..
+                                } => {
+                                    connection
+                                        .send_apartment_profile(
+                                            zone_id,
+                                            ward_index,
+                                            ward_division,
+                                            apartment_room_number,
+                                        )
+                                        .await;
                                 }
                                 _ => {
                                     // inform the server of our trigger, it will handle sending it to other clients

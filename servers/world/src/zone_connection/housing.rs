@@ -2,33 +2,22 @@ use crate::{EstateMenuKind, EstateModifyDetails, InstanceQuery, ToServer, ZoneCo
 
 use kawari::{
     common::{
-        APARTMENT_PURCHASE_COST, EstateType, HouseId, HouseUnit, HousingFlag, LandData, LandFlag,
+        APARTMENT_PURCHASE_COST, EstateType, HouseId, HousingFlag, LandData, LandFlag,
         LogMessageType, SharedEstateFlag,
     },
     config::get_config,
     ipc::zone::{
-        ActorControlCategory, ApartmentList, ApartmentListEntry, EstateProfile, EstateProfileIcon,
+        ActorControlCategory, ApartmentList, EstateProfile, EstateProfileIcon,
         HousingEstateGreeting, HousingEstateName, HousingWardInfo, HousingWardSummaryItem,
-        HousingWardSummaryItemFlags, LogMessageTextParameters, PurchaseType, ServerZoneIpcData,
-        ServerZoneIpcSegment, TenantType,
+        HousingWardSummaryItemFlags, LogMessageTextParameters, PlotSize, PurchaseType,
+        ServerZoneIpcData, ServerZoneIpcSegment, TenantType,
     },
 };
 
-impl ZoneConnection {
-    pub async fn send_estateprofile(&mut self, zone_id: u32, plot_index: u8, ward_index: u8) {
-        let house_id = HouseId {
-            unit: HouseUnit {
-                apartment_flag: false,
-                apartment_division_plot_index: plot_index,
-            },
-            unk1: 0,
-            ward_index,
-            territory_type_id: zone_id as u16,
-            room_number: 0,
-            world_id: self.config.world_id,
-        };
+use physis::layer::WardDivision;
 
-        // See if this house is owned or not.
+impl ZoneConnection {
+    async fn send_estateprofile_common(&mut self, house_id: HouseId) {
         let house_info;
         let house_exterior;
         let appeal_tags;
@@ -53,16 +42,40 @@ impl ZoneConnection {
                 }
             }
 
-            let house_icon = if house_exterior.is_under_construction() {
-                EstateProfileIcon::EstateNotBuilt
-            } else if house_info.is_locked {
+            let mut house_icon = if house_info.is_locked {
                 EstateProfileIcon::NoVisitors
             } else {
                 EstateProfileIcon::VisitorsAllowed
             };
 
+            let estate_type;
+            let house_size;
+            if house_id.is_house() {
+                estate_type = EstateType::PersonalEstate; // TODO: FC logic
+                let mut game_data = self.game_data.lock();
+                house_size = game_data
+                    .get_plot_size(
+                        house_id.territory_type_id,
+                        house_id.unit.apartment_division_plot_index as u32,
+                    )
+                    .unwrap_or_default();
+                if house_exterior.is_under_construction() {
+                    house_icon = EstateProfileIcon::EstateNotBuilt;
+                }
+            } else if house_id.is_apartment() {
+                estate_type = EstateType::ApartmentRoom;
+                house_size = PlotSize::ApartmentBuilding;
+            } else {
+                tracing::warn!(
+                    "send_estateprofile_common: Unimplemented EstateType requested for house id {:?}",
+                    house_id
+                );
+                return;
+            }
+
             let estate_profile =
                 ServerZoneIpcSegment::new(ServerZoneIpcData::EstateProfile(EstateProfile {
+                    id: house_id,
                     house_icon,
                     estate_name: house_info.house_name,
                     estate_greeting: house_info.house_greeting,
@@ -72,8 +85,9 @@ impl ZoneConnection {
                         "(Unable to retrieve)".to_string()
                     },
                     owner_id: house_info.owner_id as u64,
-                    estate_type: EstateType::PersonalEstate, // TODO: Don't hardcode this
+                    estate_type,
                     tags: appeal_tags,
+                    house_size,
                     ..Default::default()
                 }));
             self.send_ipc_self(estate_profile).await;
@@ -83,6 +97,31 @@ impl ZoneConnection {
                 house_id
             );
         }
+    }
+    pub async fn send_apartment_profile(
+        &mut self,
+        zone_id: u32,
+        ward_index: u8,
+        ward_division: WardDivision,
+        room_number: u16,
+    ) {
+        let in_subdivision = ward_division == WardDivision::SubDivision;
+        let house_id = HouseId::from_apartment_ids(
+            zone_id as u16,
+            ward_index,
+            room_number,
+            self.config.world_id,
+            in_subdivision,
+        );
+
+        self.send_estateprofile_common(house_id).await;
+    }
+
+    pub async fn send_estateprofile(&mut self, zone_id: u32, plot_index: u8, ward_index: u8) {
+        let house_id =
+            HouseId::from_plot_ids(zone_id as u16, ward_index, plot_index, self.config.world_id);
+
+        self.send_estateprofile_common(house_id).await;
     }
 
     pub async fn send_plotpriceinfo(&mut self, zone_id: u32, plot_index: u8) {
@@ -344,7 +383,7 @@ impl ZoneConnection {
         }
     }
 
-    pub async fn send_apartment_list(&mut self, starting_index: u32) {
+    pub async fn send_apartment_list(&mut self, starting_index: u32, division: WardDivision) {
         let ward_id;
         let zone_id;
         if let InstanceQuery::Ward { ward } = self.player_data.volatile.query {
@@ -362,19 +401,24 @@ impl ZoneConnection {
             return;
         }
 
-        // TODO: Don't hardcode this, we can easily populate it now. But not until we implement buying apartments and work out the other issues of entering and exiting them first.
-        let mut apartments = vec![ApartmentListEntry::default(); ApartmentListEntry::COUNT];
-        apartments[0] = ApartmentListEntry {
-            resident_online_status_mask: self.get_online_status_mask(),
-            resident_zone_id: self.player_data.volatile.zone_id as u16,
-            resident_name: self.player_data.character.name.clone(),
-            apartment_description: "A test apartment provided to you by Kawari!".to_string(),
-            ..Default::default()
-        };
+        let in_subdivision = division == WardDivision::SubDivision;
+
+        let apartments;
+        {
+            let mut database = self.database.lock();
+            let mut game_data = self.game_data.lock();
+            apartments = database.find_apartments_in_ward(
+                &mut game_data,
+                zone_id,
+                ward_id as u8,
+                starting_index as u16,
+                in_subdivision,
+            );
+        }
 
         let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::ApartmentList(ApartmentList {
             content_id: self.player_data.character.content_id as u64,
-            flags: 128,
+            flags: if in_subdivision { 129 } else { 128 },
             ward_id,
             zone_id,
             world_id: self.config.world_id,
@@ -558,7 +602,7 @@ impl ZoneConnection {
                     self.player_data.character.content_id as u64,
                 );
                 let estate_name = format!("{}{}", estate_name_prefix, new_apartment.room_number);
-                database.set_estate_name(lobby_house_id, estate_name);
+                database.set_estate_name(new_apartment, estate_name);
             }
 
             // If needed, tell the global server the apartment building is full, so it can update the map icons for people in the ward.

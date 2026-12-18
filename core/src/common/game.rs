@@ -1693,6 +1693,9 @@ pub fn internal_interior_style(ward_zone_id: u16, plot_size: PlotSize) -> Option
         PlotSize::Small => 0,
         PlotSize::Medium => 1,
         PlotSize::Large => 2,
+        PlotSize::ApartmentBuilding => panic!(
+            "internal_interior_style: It's an error to call this function for an ApartmentBuilding! Kawari has a bug somewhere! Please report this!"
+        ),
     };
 
     // Return the actual style.

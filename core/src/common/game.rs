@@ -858,6 +858,8 @@ pub enum LogMessageType {
     UnableToJoinMoreFellowships = 5630,
     /// "Unable to perform that action. That player is offline."
     UnableToPerformPlayerOffline = 5655,
+    /// "Estate tag updated."
+    EstateTagsUpdated = 6091,
 }
 
 /// Names for rows in the Excel sheet of the same name.

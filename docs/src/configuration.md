@@ -420,6 +420,16 @@ world:
     8: [0.0, 20.0, 0.0, 3.14]
 ```
 
+### `zone_weathers`
+
+Overrides which weathers a zone can have. The first key is the row in the TerritoryType Excel sheet. Below it are rows in the Weather Excel sheet, each with how likely that weather is compared to the others. This is for clients with modified zones, which show a black sky for weathers they don't define. The `//gm weather` command can still set any weather. Zones that aren't listed keep their regular weathers. Defaults to none.
+
+```yaml
+world:
+  zone_weathers:
+    1190: {2: 40, 3: 35, 1: 5}
+```
+
 ### `language`
 
 The language to read game data as, should have no effect on regular gameplay but definitely does affect a lot of debug/GM commands.

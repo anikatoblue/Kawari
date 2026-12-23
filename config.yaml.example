@@ -74,6 +74,36 @@ world:
     213: [-770.1, 160.1, -283.2, -2.36] # West Village
     214: [0.0, 299.77, 559.5, 0.0] # South Plaza
     215: [226.5, 288.13, -535.9, -2.36] # Lakeside
+  # Weathers for the same client, with the chances from the benchmark. The names are what the zones look like; the client
+  # shows the names of the regular weathers. The IDs have to match the --weather options its zones were built with.
+  # Weathers with missing sky or effect files are left out, and one that Fargarth's interiors have no lighting for.
+  zone_weathers:
+    1187: # Snow Area (Urqopacha)
+      2: 40 # Fair Skies
+      1: 25 # Snow
+      3: 20 # Clouds
+      4: 10 # Blizzards
+      5: 5 # Clear Skies
+    1190: # Naglfar (Shaaloani)
+      2: 40 # Frozen sky, the main look in the trailers
+      3: 35 # Fair Skies
+      1: 5 # Clear Skies
+      4: 5 # Fog
+      6: 5 # Fair Skies with more stars at night
+      15: 5 # Clouds
+    1191: # Fargarth (Heritage Found)
+      50: 40 # Frozen sky, the main look in the trailers
+      3: 35 # Fair Skies
+      2: 5 # Clear Skies
+      4: 5 # Fog
+      15: 5 # Clouds
+    1192: # Hringhorni (Living Memory)
+      2: 40 # Frozen sky, the main look in the trailers
+      3: 35 # Fair Skies
+      1: 5 # Clear Skies
+      7: 5 # Fair Skies with more stars at night
+      15: 5 # Clouds
+      16: 5 # Fog
 
 tweaks:
   always_allow_skipping: false

@@ -63,6 +63,9 @@ pub use events::*;
 mod customize_data;
 pub use customize_data::*;
 
+/// Eorzean time calculations.
+mod eorzean_time;
+
 use crate::zone_connection::PersistentQuest;
 
 /// Define a new SQL-compatible array with an optional initial size.

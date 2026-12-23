@@ -7,13 +7,14 @@ use physis::sestring::SeString;
 
 use crate::{
     Event, EventHandler, ItemInfoQuery, MessageInfo, ZoneConnection,
+    eorzean_time::{offset_to_time_of_day, parse_time_of_day},
     inventory::{Item, Storage},
     lua::{KawariLuaState, LuaPlayer},
 };
 use kawari::{
     common::{
         ERR_INVENTORY_ADD_FAILED, EstateType, HandlerId, HandlerType, LandData, ObjectTypeId,
-        PlotState, Position, cylinder_test,
+        PlotState, Position, cylinder_test, timestamp_msecs,
     },
     config::get_config,
     ipc::{
@@ -387,11 +388,19 @@ impl ZoneConnection {
                 true
             }
             "!settime" => {
-                if let Some((_, val)) = chat_message.split_once(' ') {
-                    // TODO: Figure out how UTC is converted to Eorzean time and make this friendly by allowing for strings such as "6:30PM" or "18:30"
-                    // TODO: Write the GM command equivalent which would just set the time offset directly as an i64/u64 (whichever this actually is)
-                    let val = val.parse::<i64>().unwrap_or_default();
-                    self.set_eorzean_time(val).await;
+                // TODO: Write the GM command equivalent which would just set the time offset directly
+                let offset = chat_message.split_once(' ').and_then(|(_, val)| {
+                    parse_time_of_day(val)
+                        .map(|time| offset_to_time_of_day(time, timestamp_msecs()))
+                        .or_else(|| val.trim().parse::<i64>().ok())
+                });
+                if let Some(offset) = offset {
+                    self.set_eorzean_time(offset).await;
+                } else {
+                    self.send_notice(
+                        "[settime] Usage: !settime <hh:mm>, or 0 to go back to the normal time.",
+                    )
+                    .await;
                 }
 
                 true

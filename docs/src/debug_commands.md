@@ -36,6 +36,7 @@ These special debug commands start with `!` and are custom to Kawari.
 | `!reload` | Reloads `Global.lua` that is normally only loaded once at start-up. |
 | `!unlockbuddyequip <id>` | Unlocks the specified BuddyEquip (Companion Barding) ID. |
 | `!unlockcontent <id/all>` | Unlocks the specified instanced content. The ID to use is from the InstanceContent Excel sheet. |
+| `!settime <hh:mm>` | Moves your clock forward to this Eorzean time, for example `18:30`. Time keeps passing normally after that, and only you see it. `0` goes back to the normal time. |
 | `!shortcut <id>` | Teleports to a content shortcut defined in the Lua script. |
 | `!skipintro` | Teleports you to Limsa, unlocks all features and completes all quests. |
 | `!spawnmonster <id> <model (optional)>` | Spawn a monster for debugging, from the BNpcBase Excel sheet. Specifying a model shows it with that row of the ModelChara Excel sheet instead of its own. |

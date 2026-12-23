@@ -1358,7 +1358,8 @@ pub enum ServerZoneIpcData {
         name: String,
     },
     EorzeanTimeOffset {
-        offset: i64, // TODO: Not 100% sure this is an i64, but setting it to negative values does make the time to go back to an extent.
+        /// Added to the client's current Eorzean time, in Eorzean seconds. Zero is the normal time.
+        offset: i64,
     },
     FurnitureTranslatedForObserver(FurnitureTranslatedForObserver),
     SharedFATEInformation {

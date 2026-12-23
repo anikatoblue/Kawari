@@ -163,13 +163,22 @@ fn process_debug_commands(
 
     match parts[0] {
         "!spawnmonster" => {
-            if let Some((_, id)) = chat_message.split_once(' ')
+            if let Some(id) = parts.get(1)
                 && let Ok(id) = id.parse::<u32>()
             {
+                let model_chara = parts.get(2).and_then(|x| x.parse::<u16>().ok());
+
                 let mut data = data.lock();
                 let mut game_data = game_data.lock();
 
-                spawn_custom_bnpc(&mut data, &mut game_data, from_actor_id, id, 405);
+                spawn_custom_bnpc(
+                    &mut data,
+                    &mut game_data,
+                    from_actor_id,
+                    id,
+                    405,
+                    model_chara,
+                );
             }
             true
         }
@@ -266,7 +275,7 @@ fn process_debug_commands(
         "!strikingdummy" => {
             let mut data = data.lock();
             let mut game_data = game_data.lock();
-            spawn_custom_bnpc(&mut data, &mut game_data, from_actor_id, 11744, 541);
+            spawn_custom_bnpc(&mut data, &mut game_data, from_actor_id, 11744, 541, None);
 
             true
         }
@@ -698,6 +707,7 @@ fn process_debug_commands(
                     from_actor_id,
                     11744,
                     tester_name_id,
+                    None,
                 );
             }
 

@@ -504,12 +504,14 @@ pub fn update_actor_hp_mp(
     }
 }
 
+/// Spawns a BattleNpc at the given player's position. If `model_chara` is set, it's shown with that ModelChara row instead of its own.
 pub fn spawn_custom_bnpc(
     data: &mut WorldServer,
     game_data: &mut GameData,
     from_actor_id: ObjectId,
     base_id: u32,
     name_id: u32,
+    model_chara: Option<u16>,
 ) -> Option<ObjectId> {
     let actor_id = Instance::generate_actor_id();
     {
@@ -525,6 +527,7 @@ pub fn spawn_custom_bnpc(
         let npc_spawn = SpawnNpc {
             common: CommonSpawn {
                 position: spawn.common.position,
+                model_chara: model_chara.unwrap_or(base_npc.common.model_chara),
                 ..base_npc.common
             },
             ..base_npc

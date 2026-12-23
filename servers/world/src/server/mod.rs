@@ -2556,6 +2556,7 @@ pub async fn server_main_loop(
                             first_client.0.actor_id,
                             bnpc_base_id,
                             405,
+                            None,
                         );
                     }
                 }

@@ -38,7 +38,7 @@ These special debug commands start with `!` and are custom to Kawari.
 | `!unlockcontent <id/all>` | Unlocks the specified instanced content. The ID to use is from the InstanceContent Excel sheet. |
 | `!shortcut <id>` | Teleports to a content shortcut defined in the Lua script. |
 | `!skipintro` | Teleports you to Limsa, unlocks all features and completes all quests. |
-| `!spawnmonster <id>` | Spawn a monster for debugging. |
+| `!spawnmonster <id> <model (optional)>` | Spawn a monster for debugging, from the BNpcBase Excel sheet. Specifying a model shows it with that row of the ModelChara Excel sheet instead of its own. |
 | `!spectator` | Switches you to the specator camera, which can fly everywhere but still responds to collision. There's currently no way to toggle it back off. |
 | `!strikingdummy` | Summons a striking dummy at your location. |
 | `!togglemount <id/all>` | Toggles the unlock status of the specified mount ID, or unlocks every mount with `all`. |

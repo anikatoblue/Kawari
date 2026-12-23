@@ -858,6 +858,8 @@ pub enum LogMessageType {
     UnableToJoinMoreFellowships = 5630,
     /// "Unable to perform that action. That player is offline."
     UnableToPerformPlayerOffline = 5655,
+    /// "Estate tag updated."
+    EstateTagsUpdated = 6091,
 }
 
 /// Names for rows in the Excel sheet of the same name.
@@ -1693,6 +1695,9 @@ pub fn internal_interior_style(ward_zone_id: u16, plot_size: PlotSize) -> Option
         PlotSize::Small => 0,
         PlotSize::Medium => 1,
         PlotSize::Large => 2,
+        PlotSize::ApartmentBuilding => panic!(
+            "internal_interior_style: It's an error to call this function for an ApartmentBuilding! Kawari has a bug somewhere! Please report this!"
+        ),
     };
 
     // Return the actual style.

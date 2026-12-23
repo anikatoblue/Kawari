@@ -24,11 +24,11 @@ use kawari::ipc::zone::{
     ActorControlCategory, BoughtMarketBoardItem, CWLSLeaveReason, ClientTriggerTarget, Condition,
     Conditions, ContentFinderUserAction, CrossRealmListing, CrossRealmListings, DutyFinderSetting,
     DutySupportInformation, EventLogMessage, EventType, FurnitureTranslatedForObserver,
-    InventoryActionAck, InventoryActionAckAction, ItemInfo, LinkshellInviteResponse,
-    MarketBoardHistory, MarketBoardHistoryEntry, MarketBoardItem, MarketBoardItems,
-    MarketBoardOfferingEntry, MarketBoardOfferings, OnlineStatus, OnlineStatusMask, PlayerSetup,
-    PrepareZoningFlag, SceneFlags, SearchInfo, SocialListRequestType, TradingAction, TrustContent,
-    TrustInformation,
+    HousingEstateTags, InventoryActionAck, InventoryActionAckAction, ItemInfo,
+    LinkshellInviteResponse, MarketBoardHistory, MarketBoardHistoryEntry, MarketBoardItem,
+    MarketBoardItems, MarketBoardOfferingEntry, MarketBoardOfferings, OnlineStatus,
+    OnlineStatusMask, PlayerSetup, PrepareZoningFlag, SceneFlags, SearchInfo,
+    SocialListRequestType, TradingAction, TrustContent, TrustInformation,
 };
 
 use kawari::ipc::zone::{
@@ -1445,7 +1445,12 @@ async fn process_packet(
                                     connection.send_ipc_self(ipc).await;
                                 }
                                 ClientTriggerCommand::RequestApartmentList { starting_index } => {
-                                    connection.send_apartment_list(starting_index).await;
+                                    let division = lua_player.zone_data.get_ward_division(
+                                        connection.player_data.volatile.position,
+                                    );
+                                    connection
+                                        .send_apartment_list(starting_index, division)
+                                        .await;
                                 }
                                 ClientTriggerCommand::SetInteriorSettings {
                                     level,
@@ -1931,6 +1936,124 @@ async fn process_packet(
                                 }
                                 ClientTriggerCommand::VacateApartment => {
                                     connection.begin_apartment_removal().await;
+                                }
+                                ClientTriggerCommand::RequestApartmentProfile {
+                                    zone_id,
+                                    ward_division,
+                                    ward_index,
+                                    apartment_room_number,
+                                    ..
+                                } => {
+                                    connection
+                                        .send_apartment_profile(
+                                            zone_id,
+                                            ward_index,
+                                            ward_division,
+                                            apartment_room_number,
+                                        )
+                                        .await;
+                                }
+                                ClientTriggerCommand::OpenEstateTagMenu { house_id } => {
+                                    let estate_tags;
+                                    {
+                                        let mut database = connection.database.lock();
+                                        let owned_housing = database.find_owned_housing(
+                                            connection.player_data.character.content_id as u64,
+                                            true,
+                                        );
+
+                                        // TODO: If a tenant can edit appeal tags, shared estates probably need some permissions check here, so omit them for now
+                                        if (owned_housing.free_company.id == house_id)
+                                            || (owned_housing.personal.id == house_id)
+                                            || (owned_housing.apartment.id == house_id)
+                                            || (owned_housing.private_chambers.id == house_id)
+                                        {
+                                            estate_tags = Some(database.find_appeal_tags(house_id));
+                                        } else {
+                                            estate_tags = None;
+                                        }
+                                    }
+
+                                    if let Some(estate_tags) = estate_tags {
+                                        let ipc = ServerZoneIpcSegment::new(
+                                            ServerZoneIpcData::HousingEstateTags(
+                                                HousingEstateTags {
+                                                    id: house_id,
+                                                    tags: estate_tags,
+                                                },
+                                            ),
+                                        );
+                                        connection.send_ipc_self(ipc).await;
+                                    } else {
+                                        tracing::warn!(
+                                            "Client {} attempted to open the estate tag menu for an estate they don't own: {house_id:?}",
+                                            connection.player_data.character.content_id
+                                        );
+                                        connection
+                                            .send_eventlogmessage(
+                                                None,
+                                                LogMessageType::UnexpectedErrorOccurred,
+                                                None,
+                                            )
+                                            .await;
+                                    }
+                                }
+                                ClientTriggerCommand::UpdateEstateTags {
+                                    house_id,
+                                    first_tag,
+                                    second_tag,
+                                    third_tag,
+                                } => {
+                                    let owns_this_estate;
+                                    {
+                                        let mut database = connection.database.lock();
+                                        let owned_housing = database.find_owned_housing(
+                                            connection.player_data.character.content_id as u64,
+                                            true,
+                                        );
+
+                                        // TODO: If a tenant can edit appeal tags, shared estates probably need some permissions check here, so omit them for now
+                                        owns_this_estate = (owned_housing.free_company.id
+                                            == house_id)
+                                            || (owned_housing.personal.id == house_id)
+                                            || (owned_housing.apartment.id == house_id)
+                                            || (owned_housing.private_chambers.id == house_id);
+
+                                        if owns_this_estate {
+                                            database.set_estate_appealtags(
+                                                house_id,
+                                                [first_tag, second_tag, third_tag],
+                                            );
+                                        }
+                                    }
+
+                                    if owns_this_estate {
+                                        connection
+                                            .actor_control_self(
+                                                ActorControlCategory::LogMessagePlayer {
+                                                    log_message: LogMessageType::EstateTagsUpdated
+                                                        as u32,
+                                                    param1: 0,
+                                                    param2: 0,
+                                                    param3: 0,
+                                                    param4: 0,
+                                                    param5: 0,
+                                                },
+                                            )
+                                            .await;
+                                    } else {
+                                        tracing::warn!(
+                                            "Client {} attempted to update estate tags for an estate they don't own: {house_id:?}",
+                                            connection.player_data.character.content_id
+                                        );
+                                        connection
+                                            .send_eventlogmessage(
+                                                None,
+                                                LogMessageType::UnexpectedErrorOccurred,
+                                                None,
+                                            )
+                                            .await;
+                                    }
                                 }
                                 _ => {
                                     // inform the server of our trigger, it will handle sending it to other clients
@@ -4271,14 +4394,30 @@ async fn process_packet(
                         }
                         ClientZoneIpcData::RemodelExterior { .. } => {}
                         ClientZoneIpcData::RemodelInterior { .. } => {}
-                        ClientZoneIpcData::PurchaseApartment {
-                            estate_name_prefix, ..
+                        ClientZoneIpcData::EventReturnHandler8WithString {
+                            handler_id,
+                            scene,
+                            error_code,
+                            params,
+                            string,
                         } => {
-                            connection
-                                .apartment_purchased(estate_name_prefix.clone())
-                                .await;
-                            // We have to finish the event manually, because the server doesn't resume it again.
-                            connection.event_finish(events).await;
+                            tracing::info!(message = "Event with string returned", handler_id = %handler_id, error_code = error_code, scene = scene, params = ?params, string = ?string);
+
+                            if let Some(event) = events.last() {
+                                event
+                                    .0
+                                    .on_return_with_string(
+                                        &event.1,
+                                        connection,
+                                        *scene,
+                                        params,
+                                        string.clone(),
+                                        lua_player,
+                                    )
+                                    .await;
+                            } else {
+                                tracing::warn!("There's no current event to return from!");
+                            }
                         }
                         ClientZoneIpcData::Unknown { unk } => {
                             tracing::warn!(

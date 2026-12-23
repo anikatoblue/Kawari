@@ -90,6 +90,21 @@ pub trait EventHandler: std::fmt::Debug + Send + Sync {
         player.finish_event(Vec::default());
     }
 
+    /// The default implementation will always finish the event.
+    // NOTE: This is used with the opcode EventReturnHandler8WithString, a special-cased opcode used in probably not many places. So far we've only seen it with the Apartment Caretaker NPC when purchasing an apartment.
+    async fn on_return_with_string(
+        &self,
+        event: &Event,
+        connection: &mut ZoneConnection,
+        scene: u16,
+        results: &[i32],
+        string: String,
+        player: &mut LuaPlayer,
+    ) {
+        // TODO: Check back later and see if we're OK with this somewhat magical behavior
+        player.finish_event(Vec::default());
+    }
+
     /// When the nested event finishes.
     async fn on_nested_event_finished(
         &self,

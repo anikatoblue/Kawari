@@ -475,6 +475,10 @@ pub fn start_next_fate(
     lua: &KawariLua,
     instance: &mut Instance,
 ) {
+    if !get_config().world.spawn_fates {
+        return;
+    }
+
     // Remove any FATEs that already spawned.
     let mut candidate_fates = instance.candiate_fates.clone();
     candidate_fates.retain(|x| instance.fates.iter().find(|y| y.fate_id == *x).is_none());

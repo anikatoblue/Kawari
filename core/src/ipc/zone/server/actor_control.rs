@@ -1210,6 +1210,13 @@ pub enum ActorControlCategory {
         is_bonus: u32,
     },
 
+    /// Deletes the FateContext on the client, and stops it from being the current FATE.
+    #[brw(magic = 2357u32)]
+    RemoveFateContext {
+        /// Index into the FATE Excel sheet.
+        fate_id: u32,
+    },
+
     /// Associates an NPC with a preparing FATE. You need to talk to this NPC to begin, and also to return items to (if applicable?)
     #[brw(magic = 2359u32)]
     SetupMotivationNpc {

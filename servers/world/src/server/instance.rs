@@ -240,19 +240,13 @@ impl Instance {
             .filter_map(|x| x.fate)
             .collect();
 
-        // Filter all special event FATEs and chained ones for now. The same goes for ones that belong to server-wide projects, which we don't support.
+        // Filter all special event FATEs and chained ones for now.
         instance.candiate_fates = available_fates
             .iter()
             .copied()
             .filter(|fate| {
                 let (chain, special) = game_data.get_fate_chain_special(*fate).unwrap_or_default();
                 if !allow_special_fates && special {
-                    return false;
-                }
-                if game_data
-                    .get_fate_rule(*fate)
-                    .is_some_and(|rule| rule.is_project())
-                {
                     return false;
                 }
                 chain == 0
@@ -265,7 +259,13 @@ impl Instance {
                 ..Default::default()
             });
         }
-        for fate_id in fastrand::choose_multiple(instance.candiate_fates.clone(), MAXIMUM_FATES) {
+        // The director is still needed without these, because FATEs can be spawned manually.
+        let initial_fates = if config.world.spawn_fates {
+            MAXIMUM_FATES
+        } else {
+            0
+        };
+        for fate_id in fastrand::choose_multiple(instance.candiate_fates.clone(), initial_fates) {
             let should_start;
             if let Some(fate) = FateInstance::new(fate_id, lua.clone(), game_data) {
                 should_start = fate.fate_state == FateState::Running;
@@ -736,6 +736,17 @@ pub fn remove_actor_from_instance(
 ) {
     if let Some(current_instance) = data.find_actor_instance_mut(actor_id) {
         network.remove_actor(current_instance, actor_id);
+
+        // The client keeps updating the FATE you're standing in, and crashes if its director is gone. So these have to be removed first.
+        for fate in &current_instance.fates {
+            network.send_to_by_actor_id(
+                actor_id,
+                FromServer::ActorControlSelf(ActorControlCategory::RemoveFateContext {
+                    fate_id: fate.fate_id,
+                }),
+                DestinationNetwork::ZoneClients,
+            );
+        }
 
         // Terminate any directors
         for director in &current_instance.directors {

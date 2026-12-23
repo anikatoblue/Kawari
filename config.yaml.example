@@ -55,6 +55,7 @@ world:
   accept_new_characters: true
   exp_bonus: false
   language: en
+  spawn_fates: false
 
 tweaks:
   always_allow_skipping: false

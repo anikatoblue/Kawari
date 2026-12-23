@@ -388,6 +388,10 @@ pub struct WorldConfig {
     /// The language to read game data as, should have no effect on regular gameplay but definitely does affect a lot of debug/GM commands.
     #[serde(default = "WorldConfig::default_language")]
     pub language: String,
+
+    /// Whether FATEs spawn on their own. If disabled, they can still be spawned with the !fate command.
+    #[serde(default = "WorldConfig::default_spawn_fates")]
+    pub spawn_fates: bool,
 }
 
 impl Default for WorldConfig {
@@ -406,11 +410,16 @@ impl Default for WorldConfig {
             accept_new_characters: Self::default_accept_new_characters(),
             exp_bonus: Self::default_exp_bonus(),
             language: Self::default_language(),
+            spawn_fates: Self::default_spawn_fates(),
         }
     }
 }
 
 impl WorldConfig {
+    fn default_spawn_fates() -> bool {
+        true
+    }
+
     fn default_port() -> u16 {
         21063
     }

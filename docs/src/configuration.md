@@ -401,6 +401,15 @@ world:
   exp_bonus: false
 ```
 
+### `spawn_fates`
+
+Whether FATEs spawn on their own. If disabled, they can still be spawned with the `!fate` command. Defaults to `true`.
+
+```yaml
+world:
+  spawn_fates: true
+```
+
 ### `language`
 
 The language to read game data as, should have no effect on regular gameplay but definitely does affect a lot of debug/GM commands.

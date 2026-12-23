@@ -6,7 +6,7 @@
 
 ## Version and Repository Baseline
 
-- **Confirmed:** Active branch: `docker-7.58h1`, kept up to date by merging upstream `master`. The previous 7.55h2 deployment remains on `codex/docker-7.55h2`.
+- **Confirmed:** Active branch: `docker-7.58h1`, kept up to date by merging upstream `master`. The previous 7.55h2 deployment remains on `master`.
 - **Confirmed:** Last merged upstream commit: `0fe3f2e22c45f49a703a250f9ec2a31f3ff77f01` (2026-12-14).
 - **Confirmed:** Upstream edits its only database migrations (`servers/world/migrations/current_world/up.sql` and `servers/login/migrations/current_login/up.sql`) in place, so an existing database never gets new columns. On every merge, diff those files and add missing columns by hand. Do not create backups for this project. The 2026-12-14 merge needed `house_interior.house_style INTEGER NOT NULL DEFAULT 1`.
 - **Confirmed:** Upstream remote: `https://codeberg.org/redstrate/Kawari.git`. The GitHub repository `redstrate/Kawari` is no longer updated.

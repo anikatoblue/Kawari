@@ -1267,17 +1267,40 @@ pub fn handle_zone_messages(
                         .get_aetheryte(*id)
                         .expect("Failed to find the aetheryte!");
 
-                    change_zone_warp_to_pop_range(
-                        &mut data,
-                        &mut network,
-                        &mut game_data,
-                        &lua,
-                        destination_zone_id,
-                        destination_instance_id,
-                        *from_actor_id,
-                        None,
-                        warp_info,
-                    );
+                    let config = get_config();
+                    if let Some([x, y, z, rotation]) = config.world.aetheryte_positions.get(id) {
+                        let (target_instance, needs_init_zone) = begin_change_zone(
+                            &mut data,
+                            &mut network,
+                            &mut game_data,
+                            &lua,
+                            destination_zone_id,
+                            *from_actor_id,
+                            None,
+                            warp_info,
+                        );
+                        do_change_zone(
+                            &mut network,
+                            target_instance,
+                            needs_init_zone,
+                            Some(Position(Vec3A::new(*x, *y, *z))),
+                            Some(*rotation),
+                            *from_actor_id,
+                            warp_info,
+                        );
+                    } else {
+                        change_zone_warp_to_pop_range(
+                            &mut data,
+                            &mut network,
+                            &mut game_data,
+                            &lua,
+                            destination_zone_id,
+                            destination_instance_id,
+                            *from_actor_id,
+                            None,
+                            warp_info,
+                        );
+                    }
                 }
                 WarpTarget::HousingWard {
                     territory_type_id,

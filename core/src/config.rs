@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     net::{IpAddr, SocketAddr},
     path::PathBuf,
     str::FromStr,
@@ -392,6 +393,11 @@ pub struct WorldConfig {
     /// Whether FATEs spawn on their own. If disabled, they can still be spawned with the !fate command.
     #[serde(default = "WorldConfig::default_spawn_fates")]
     pub spawn_fates: bool,
+
+    /// Overrides where teleporting to an Aetheryte puts you, as [x, y, z, rotation]. Indexed by the Aetheryte Excel sheet.
+    /// This is for clients with modified zones, where the usual position doesn't make sense.
+    #[serde(default)]
+    pub aetheryte_positions: HashMap<u32, [f32; 4]>,
 }
 
 impl Default for WorldConfig {
@@ -411,6 +417,7 @@ impl Default for WorldConfig {
             exp_bonus: Self::default_exp_bonus(),
             language: Self::default_language(),
             spawn_fates: Self::default_spawn_fates(),
+            aetheryte_positions: HashMap::default(),
         }
     }
 }

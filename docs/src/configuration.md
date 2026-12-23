@@ -410,6 +410,16 @@ world:
   spawn_fates: true
 ```
 
+### `aetheryte_positions`
+
+Overrides where teleporting to an Aetheryte puts you, as `[x, y, z, rotation]`. The key is the row in the Aetheryte Excel sheet. This is for clients with modified zones, where the usual position doesn't make sense. Defaults to none.
+
+```yaml
+world:
+  aetheryte_positions:
+    8: [0.0, 20.0, 0.0, 3.14]
+```
+
 ### `language`
 
 The language to read game data as, should have no effect on regular gameplay but definitely does affect a lot of debug/GM commands.

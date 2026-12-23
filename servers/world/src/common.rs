@@ -622,6 +622,19 @@ pub struct WarpInfo {
     pub player_visibility: PlayerVisibility,
     pub fade_out_length: u8,
     pub flags: PrepareZoningFlag,
+    /// The layer set to load the zone with, or 0 to let the client pick the zone's default one.
+    pub layer_set: u32,
+    /// Overrides the first active festival in the zone, or 0 to leave the festivals alone.
+    pub festival_id: u16,
+    /// The phase of `festival_id`.
+    pub festival_phase: u16,
+}
+
+impl WarpInfo {
+    /// Whether this warp changes how the zone looks, which means the client has to load it again even if it's already there.
+    pub fn changes_layout(&self) -> bool {
+        self.layer_set != 0 || self.festival_id != 0
+    }
 }
 
 impl Default for WarpInfo {
@@ -634,6 +647,9 @@ impl Default for WarpInfo {
             player_visibility: Default::default(),
             fade_out_length: 1,
             flags: Default::default(),
+            layer_set: Default::default(),
+            festival_id: Default::default(),
+            festival_phase: Default::default(),
         }
     }
 }

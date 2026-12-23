@@ -158,6 +158,8 @@ pub struct Zone {
     cached_npcs: HashMap<u32, SpawnNpc>,
     cached_treasure: HashMap<u32, SpawnTreasure>,
     layer_set: i32,
+    layer_sets: Vec<(u32, u32)>,
+    festivals: Vec<(u16, u16)>,
     cached_housing_plots: Vec<HousingPlot>,
     pub cached_pop_ranges: HashMap<u32, (Position, f32)>,
     pub cached_paths: HashMap<u32, ServerPathInstanceObject>,
@@ -206,6 +208,14 @@ impl Zone {
                         zone.layer_groups.push(lgb);
                     }
                 }
+
+                zone.layer_sets.extend(
+                    section
+                        .layer_sets
+                        .layer_sets
+                        .iter()
+                        .map(|x| (x.id as u32, x.territory_type_id as u32)),
+                );
 
                 for layer_set in &section.layer_sets.layer_sets {
                     if layer_set.territory_type_id == id {
@@ -263,6 +273,17 @@ impl Zone {
                 }
             }
         }
+
+        zone.festivals = zone
+            .layer_groups
+            .iter()
+            .flat_map(|x| &x.chunks)
+            .flat_map(|x| &x.layers)
+            .map(|x| (x.header.festival_id, x.header.festival_phase_id))
+            .filter(|(id, _)| *id != 0)
+            .collect();
+        zone.festivals.sort_unstable();
+        zone.festivals.dedup();
 
         // create NPC ID cache
         for layer_group in &zone.layer_groups {
@@ -523,6 +544,8 @@ impl Zone {
             cached_npc_base_ids: self.cached_npc_base_ids.clone(),
             cached_pop_ranges: self.cached_pop_ranges.clone(),
             query,
+            layer_sets: self.layer_sets.clone(),
+            festivals: self.festivals.clone(),
             housing_subdivision_map_range: self
                 .map_ranges
                 .iter()
@@ -872,6 +895,11 @@ pub fn begin_change_zone<'a>(
         needs_init_zone = true;
     }
 
+    // The client only applies these while loading into a zone.
+    if info.changes_layout() {
+        needs_init_zone = true;
+    }
+
     if needs_init_zone {
         remove_actor_from_instance(data, network, actor_id);
     }
@@ -1154,12 +1182,17 @@ pub fn do_change_zone(
         state.object_allocator.clear();
 
         // now that we have all of the data needed, inform the connection of where they need to be
+        let mut lua_zone = target_instance
+            .zone
+            .to_lua_zone(target_instance.weather_id, target_instance.query);
+        lua_zone.layer_set = info.layer_set;
+        lua_zone.festival_id = info.festival_id;
+        lua_zone.festival_phase = info.festival_phase;
+
         let msg = FromServer::ChangeZone(
             exit_position.unwrap_or_default(),
             exit_rotation.unwrap_or_default(),
-            target_instance
-                .zone
-                .to_lua_zone(target_instance.weather_id, target_instance.query),
+            lua_zone,
             target_instance.content_handler_id(),
         );
         network.send_to(from_id, msg, DestinationNetwork::ZoneClients);

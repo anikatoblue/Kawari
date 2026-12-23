@@ -27,6 +27,10 @@
   Name: Starlight Celebration (2014)
 - Id: 16
   Name: Heavensturn (2015)
+- Id: 17
+  Name: Eternal Bonding (Carpet)
+- Id: 18
+  Name: Eternal Bonding (Flowers)
 - Id: 19
   Name: Valentione's Day (2015)
 - Id: 20
@@ -117,6 +121,10 @@
   Name: The Rising (2018)
 - Id: 73
   Name: Fifth Anniversary Content (2018)
+- Id: 74
+  Name: Eternal Bonding (Day/Night)
+- Id: 75
+  Name: Eternal Bonding (Drapes)
 - Id: 76
   Name: All Saint's Wake (2018)
 - Id: 77
@@ -297,6 +305,8 @@
   Name: Little Ladies Day (2026)
 - Id: 170
   Name: Cosmic Exploration (Oizys)
+- Id: 171
+  Name: Cosmic Exploration (Auxesia)
 - Id: 172
   Name: Hatching Tide (2026)
 - Id: 173
@@ -315,3 +325,5 @@
   Name: Starlight Celebration (2026)
 - Id: 259
   Name: New Year (2027)
+- Id: 260
+  Name: Valentione's Day (2027)

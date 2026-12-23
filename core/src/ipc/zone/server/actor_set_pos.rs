@@ -13,7 +13,7 @@ pub struct ActorSetPos {
     pub warp_type: WarpType,
     /// Some kind of flags.
     pub arg: u8,
-    /// Uses the ambient sound from this row in the TerritoryIntendedUse Excel sheet. Isn't used for anything else I think.
+    /// The layer set to load the zone with, one of the IDs in the zone's LVB. If zero, the client picks one based on the territory type. The client reloads the zone's layout if this is different from the current one.
     pub transition_territory_filter_key: u32,
     /// The position to warp the player to.
     #[brw(pad_after = 4)] // padding, not read by the client

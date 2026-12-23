@@ -59,7 +59,7 @@ pub struct ZoneInit {
     pub instance_id: u16,
     /// Index into the ContentFinderCondition Excel sheet.
     pub content_finder_condition_id: u16,
-    /// Uses the ambient sound from this row in the TerritoryIntendedUse Excel sheet. Isn't used for anything else I think.
+    /// The layer set to load the zone with, one of the IDs in the zone's LVB. If zero, the client picks one based on the territory type.
     pub transition_territory_filter_key: u32,
     /// Refers to an instance ID in this zone.
     pub pop_range_id: u32,

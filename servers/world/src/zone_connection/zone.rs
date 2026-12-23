@@ -181,6 +181,12 @@ impl ZoneConnection {
             }
         }
 
+        // Zones like the Unmoored Isle use the festival's phase to select which version of it is shown.
+        if lua_zone.festival_id != 0 {
+            game_festival_ids[0] = FestivalId(lua_zone.festival_id);
+            game_festival_phases[0] = lua_zone.festival_phase;
+        }
+
         // Init Zone
         {
             let mut flags = if self.initial_login {
@@ -219,6 +225,7 @@ impl ZoneConnection {
                 } else {
                     0
                 },
+                transition_territory_filter_key: lua_zone.layer_set,
                 game_festival_ids,
                 game_festival_phases,
                 ui_festival_ids: self.config.active_festivals.map(FestivalId),

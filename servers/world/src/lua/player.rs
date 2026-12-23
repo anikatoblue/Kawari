@@ -76,6 +76,8 @@ impl LuaPlayer {
         let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::ActorSetPos(ActorSetPos {
             rotation,
             position,
+            // Otherwise the client goes back to the zone's default layer set.
+            transition_territory_filter_key: self.zone_data.layer_set,
             ..Default::default()
         }));
 
@@ -83,6 +85,10 @@ impl LuaPlayer {
     }
 
     fn set_festival(&mut self, festival1: u32, festival2: u32, festival3: u32, festival4: u32) {
+        // The phase is in the upper 16 bits.
+        self.zone_data.festival_id = festival1 as u16;
+        self.zone_data.festival_phase = (festival1 >> 16) as u16;
+
         let ipc =
             ServerZoneIpcSegment::new(ServerZoneIpcData::ActorControlSelf(ActorControlSelf {
                 category: ActorControlCategory::SetFestival {

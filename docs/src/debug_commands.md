@@ -16,13 +16,17 @@ These special debug commands start with `!` and are custom to Kawari.
 | `!fate <id>` | Starts this FATE. |
 | `!fateinfo` | Tells you information about the FATE you're standing in. |
 | `!fatecomplete`| Completes the FATE that you're standing in. |
-| `!festival <id1> <id2> <id3> <id4>` | Sets the festival in the current zone. Multiple festivals can be set together to create interesting effects. |
+| `!festival <id1> <id2> <id3> <id4>` | Sets the festival in the current zone. Multiple festivals can be set together to create interesting effects. Use `<id>:<phase>` to set a phase, for example `256:3`, or `0` to turn it off. |
+| `!festival <next/prev>` | Goes to the next or previous phase of the current festival. If it only has one phase, goes to the next or previous festival in the zone. |
+| `!festival list <text (optional)>` | Lists the festivals that have scenery in the current zone. |
 | `!finishevent` | Forcefully finishes the current event, useful if the script has an error and you're stuck talking to something. |
 | `!giveitems <id> [id ...]` | Gives you one of each listed item ID, e.g. a whole gear set in one line. |
 | `!alljobs [level]` | Unlocks every class and job at the given level (default 100), with the missing soul crystals and a level 1 weapon for each class/job that was still locked. Safe to run again. |
 | `!gate <id>` | Spawns a non-functional debug GATE. |
+| `!isle <next/prev/number>` | Cycles through the story versions of the Unmoored Isle, or lists them when used without an argument. |
 | `!item <name>` | Gives you an item matching by name. |
 | `!itemlevel <level>` | Temporarily set your own item level. |
+| `!layerset <next/prev/number/id>` | Reloads the current zone with another layer set from its LVB, which is how some zones change during the story. Lists them when used without an argument, and `0` goes back to the default one. |
 | `!mapeffect <state> <timeline_id> <index>` | Sets the map effect at index to a new state. |
 | `!sgobj <layout id> [timeline ...]` | Plays timelines (1-16, as listed in the SGB; none to reset) on a SharedGroup in the zone layout, such as a gate, by binding an invisible stand-in EventObj to it. The object spawns at your position, so stay near it. |
 | `!mount <id/name>` | Allows you to mount in any zone, on the specified mount ID/name. |

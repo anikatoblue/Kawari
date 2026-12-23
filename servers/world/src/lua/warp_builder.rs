@@ -111,6 +111,15 @@ impl UserData for WarpBuilder {
             this.pop_range = Some(id);
             Ok(())
         });
+        methods.add_method_mut("with_layer_set", |_, this, id: u32| {
+            this.info.layer_set = id;
+            Ok(())
+        });
+        methods.add_method_mut("with_festival", |_, this, (id, phase): (u16, u16)| {
+            this.info.festival_id = id;
+            this.info.festival_phase = phase;
+            Ok(())
+        });
         methods.add_method_mut(
             "to_house",
             |_, this, (zone_id, ward_index, plot_index): (u16, u8, u8)| {
@@ -186,7 +195,8 @@ mod tests {
                 warp_type: WarpType::Teleport,
                 player_visibility: PlayerVisibility::Hide,
                 fade_out_length: 1,
-                flags: PrepareZoningFlag::UNK2 | PrepareZoningFlag::PRESERVE_COMPANION
+                flags: PrepareZoningFlag::UNK2 | PrepareZoningFlag::PRESERVE_COMPANION,
+                ..Default::default()
             },
         );
     }
@@ -220,7 +230,8 @@ mod tests {
                 warp_type: WarpType::Normal,
                 player_visibility: PlayerVisibility::Keep,
                 fade_out_length: 1,
-                flags: PrepareZoningFlag::default()
+                flags: PrepareZoningFlag::default(),
+                ..Default::default()
             },
         );
     }
@@ -257,6 +268,29 @@ mod tests {
     }
 
     #[test]
+    fn test_build_layout() {
+        let lua = KawariLua::new();
+
+        let info = lua
+            .0
+            .load(
+                r#"local builder = WarpBuilder()
+                   builder:to_territory_type(1364)
+                   builder:with_layer_set(301212)
+                   builder:with_festival(256, 3)
+                   return builder"#,
+            )
+            .call::<WarpBuilder>(())
+            .unwrap()
+            .build();
+
+        assert_eq!(info.layer_set, 301212);
+        assert_eq!((info.festival_id, info.festival_phase), (256, 3));
+        assert!(info.changes_layout());
+        assert!(!WarpInfo::default().changes_layout());
+    }
+
+    #[test]
     fn test_build_pop_range() {
         let lua = KawariLua::new();
 
@@ -281,7 +315,8 @@ mod tests {
                 warp_type: WarpType::Normal,
                 player_visibility: PlayerVisibility::Keep,
                 fade_out_length: 1,
-                flags: PrepareZoningFlag::default()
+                flags: PrepareZoningFlag::default(),
+                ..Default::default()
             },
         );
     }
@@ -311,7 +346,8 @@ mod tests {
                 warp_type: WarpType::Normal,
                 player_visibility: PlayerVisibility::Keep,
                 fade_out_length: 1,
-                flags: PrepareZoningFlag::default()
+                flags: PrepareZoningFlag::default(),
+                ..Default::default()
             },
         );
     }
@@ -339,7 +375,8 @@ mod tests {
                 warp_type: WarpType::Normal,
                 player_visibility: PlayerVisibility::Keep,
                 fade_out_length: 1,
-                flags: PrepareZoningFlag::default()
+                flags: PrepareZoningFlag::default(),
+                ..Default::default()
             },
         );
     }
@@ -369,7 +406,8 @@ mod tests {
                 warp_type: WarpType::Normal,
                 player_visibility: PlayerVisibility::Keep,
                 fade_out_length: 1,
-                flags: PrepareZoningFlag::default()
+                flags: PrepareZoningFlag::default(),
+                ..Default::default()
             },
         );
     }

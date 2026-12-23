@@ -12,6 +12,7 @@ use kawari::{
         EstateType, FestivalId, HandlerId, HouseId, HouseUnit, HousingFlag, PlotState, Position,
         TerritoryIntendedUse, WarpType, timestamp_secs,
     },
+    config::get_config,
     constants::OBFUSCATION_ENABLED_MODE,
     ipc::zone::{
         ActorControlCategory, Condition, DutyFinderSetting, Furniture, FurnitureList, House,
@@ -210,6 +211,15 @@ impl ZoneConnection {
                 }
             } else {
                 flags |= ZoneInitFlags::ENABLE_FLYING;
+            }
+
+            // Otherwise, the client switches to the zone's regular weathers when the time comes.
+            if get_config()
+                .world
+                .zone_weathers
+                .contains_key(&(lua_zone.zone_id as u32))
+            {
+                flags |= ZoneInitFlags::FORCE_WEATHER;
             }
 
             let ipc = ServerZoneIpcSegment::new(ServerZoneIpcData::ZoneInit(ZoneInit {

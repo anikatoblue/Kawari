@@ -7,7 +7,7 @@
 ## Version and Repository Baseline
 
 - **Confirmed:** Active branch: `docker-7.58h1`, kept up to date by merging upstream `master`. The previous 7.55h2 deployment remains on `master`.
-- **Confirmed:** Last merged upstream commit: `0fe3f2e22c45f49a703a250f9ec2a31f3ff77f01` (2026-12-14).
+- **Confirmed:** Last merged upstream commit: `abc21dda2c2cc2ad32ff7984664aec14d0ac0320` (2026-12-23).
 - **Confirmed:** Upstream edits its only database migrations (`servers/world/migrations/current_world/up.sql` and `servers/login/migrations/current_login/up.sql`) in place, so an existing database never gets new columns. On every merge, diff those files and add missing columns by hand. Do not create backups for this project. The 2026-12-14 merge needed `house_interior.house_style INTEGER NOT NULL DEFAULT 1`.
 - **Confirmed:** Upstream remote: `https://codeberg.org/redstrate/Kawari.git`. The GitHub repository `redstrate/Kawari` is no longer updated.
 - **Confirmed:** Fork/origin: `https://github.com/anikatoblue/Kawari.git`.
@@ -58,7 +58,7 @@ Commands below are updated as they become verified.
 - **Confirmed:** The repository was clean before branch replacement.
 - **Confirmed:** The active tree is the pinned Kawari source plus the Docker deployment files.
 - **Confirmed:** Kawari's committed constants match the installed 7.58h1 client versions.
-- **Confirmed:** `CI=1 cargo test --locked` passed the workspace suite during the 7.58h1 Docker build (72 core, 1 lobby, 4 login, 1 patch, and 34 world tests; no failures). `CI=1` matches upstream CI and skips tests that need game data, which is not available at image build time.
+- **Confirmed:** `CI=1 cargo test --locked` passed the workspace suite during the 7.58h1 Docker build (73 core, 1 lobby, 4 login, and 39 world tests; no failures). `CI=1` matches upstream CI and skips tests that need game data, which is not available at image build time.
 - **Confirmed:** The pinned Oodle archive SHA-256 is `6f1faacc3064c4db4e3cd772cd9ae6ef29d65df3f36744d59555e2b8b44bb3a4`.
 - **Confirmed:** `cargo build --locked --release --features oodle` completed with Rust 1.100.1 during the 7.58h1 image build.
 - **Confirmed:** `docker compose config --quiet` and `docker compose build --no-cache server` completed successfully.

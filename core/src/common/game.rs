@@ -1533,9 +1533,21 @@ pub enum FateRule {
     Unk4 = 4,
     Unk5 = 5,
     Unk6 = 6,
+    /// Used for the concerted works in the Firmament.
     Unk7 = 7,
+    /// Used for the fêtes in the Firmament.
     Unk8 = 8,
+    /// Used for the construction projects in Cosmic Exploration.
     Unk9 = 9,
+}
+
+impl FateRule {
+    /// Whether this kind of FATE is part of a server-wide project, such as the Ishgardian Restoration.
+    ///
+    /// The client expects the project's own data for these, and can crash if it's missing.
+    pub fn is_project(&self) -> bool {
+        matches!(self, Self::Unk7 | Self::Unk8 | Self::Unk9)
+    }
 }
 
 /// This is basically a bitflag of what timelines should be playing.

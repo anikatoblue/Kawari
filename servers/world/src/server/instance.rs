@@ -240,13 +240,19 @@ impl Instance {
             .filter_map(|x| x.fate)
             .collect();
 
-        // Filter all special event FATEs and chained ones for now.
+        // Filter all special event FATEs and chained ones for now. The same goes for ones that belong to server-wide projects, which we don't support.
         instance.candiate_fates = available_fates
             .iter()
             .copied()
             .filter(|fate| {
                 let (chain, special) = game_data.get_fate_chain_special(*fate).unwrap_or_default();
                 if !allow_special_fates && special {
+                    return false;
+                }
+                if game_data
+                    .get_fate_rule(*fate)
+                    .is_some_and(|rule| rule.is_project())
+                {
                     return false;
                 }
                 chain == 0

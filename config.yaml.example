@@ -74,36 +74,23 @@ world:
     213: [-770.1, 160.1, -283.2, -2.36] # West Village
     214: [0.0, 299.77, 559.5, 0.0] # South Plaza
     215: [226.5, 288.13, -535.9, -2.36] # Lakeside
-  # Weathers for the same client, with the chances from the benchmark. The names are what the zones look like; the client
-  # shows the names of the regular weathers. The IDs have to match the --weather options its zones were built with.
-  # Weathers with missing sky or effect files are left out, and one that Fargarth's interiors have no lighting for.
+  # Weathers for the same client: always the one the benchmark's own scenes use (it's stored in the scene files, with a
+  # time of day for !settime). The client shows the names of the regular weathers. The IDs have to match the --weather
+  # options its zones were built with. List more of them, with their chances, to let the weather vary.
   zone_weathers:
     1187: # Snow Area (Urqopacha)
-      2: 40 # Fair Skies
-      1: 25 # Snow
-      3: 20 # Clouds
-      4: 10 # Blizzards
-      5: 5 # Clear Skies
+      59: 1 # Title scene, 15:40. Others: 2 Fair Skies, 1 Snow, 3 Clouds, 4 Blizzards, 5 Clear Skies
     1190: # Naglfar (Shaaloani)
-      2: 40 # Frozen sky, the main look in the trailers
-      3: 35 # Fair Skies
-      1: 5 # Clear Skies
-      4: 5 # Fog
-      6: 5 # Fair Skies with more stars at night
-      15: 5 # Clouds
+      2: 1 # Frozen sky, 13:00. Others: 59 battle scene with a brighter blue sky (12:00), 3 Fair Skies, 1 Clear Skies, 4 Fog, 15 Clouds
     1191: # Fargarth (Heritage Found)
-      50: 40 # Frozen sky, the main look in the trailers
-      3: 35 # Fair Skies
-      2: 5 # Clear Skies
-      4: 5 # Fog
-      15: 5 # Clouds
+      2: 1 # Frozen sky, 10:00. Others: 3 Fair Skies (final scene, 9:30), 1 Clear Skies, 4 Fog, 15 Clouds
     1192: # Hringhorni (Living Memory)
-      2: 40 # Frozen sky, the main look in the trailers
-      3: 35 # Fair Skies
-      1: 5 # Clear Skies
-      7: 5 # Fair Skies with more stars at night
-      15: 5 # Clouds
-      16: 5 # Fog
+      2: 1 # Frozen sky, 16:30. Others: 3 Fair Skies, 1 Clear Skies, 15 Clouds, 16 Fog
+  # Where the exits of the same client lead. They were put back by exits.py in BenchFreeCam, and the positions are the
+  # arrival points in the benchmark's maps.
+  zone_exits:
+    13030652: {zone: 1191, position: [0.0, 41.96, -225.0, 0.0]} # Naglfar's south gate, to Fargarth
+    13030462: {zone: 1190, position: [0.0, 83.62, 789.0, 3.14]} # Fargarth's north door, to Naglfar
 
 tweaks:
   always_allow_skipping: false

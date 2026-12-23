@@ -403,6 +403,20 @@ pub struct WorldConfig {
     /// This is for clients with modified zones, which show a black sky for weathers they don't define.
     #[serde(default)]
     pub zone_weathers: HashMap<u32, BTreeMap<u8, u32>>,
+
+    /// Overrides where walking through a zone exit puts you. Indexed by the instance ID of the exit range.
+    /// This is for clients with modified zones, which have exits the server can't find in its own game data.
+    #[serde(default)]
+    pub zone_exits: HashMap<u32, ZoneExit>,
+}
+
+/// Where a zone exit leads to.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ZoneExit {
+    /// The TerritoryType of the destination.
+    pub zone: u16,
+    /// Where you arrive, as [x, y, z, rotation].
+    pub position: [f32; 4],
 }
 
 impl Default for WorldConfig {
@@ -424,6 +438,7 @@ impl Default for WorldConfig {
             spawn_fates: Self::default_spawn_fates(),
             aetheryte_positions: HashMap::default(),
             zone_weathers: HashMap::default(),
+            zone_exits: HashMap::default(),
         }
     }
 }
@@ -695,5 +710,27 @@ mod tests {
         // It has to stay optional, because existing configs don't have it.
         let config: Config = serde_yaml_ng::from_str("world: {}\n").unwrap();
         assert!(config.world.zone_weathers.is_empty());
+    }
+
+    #[test]
+    fn read_zone_exits() {
+        let config: Config = serde_yaml_ng::from_str(
+            "world:\n  zone_exits:\n    13030652: {zone: 1191, position: [0.0, 42.0, -225.0, 0.0]}\n",
+        )
+        .unwrap();
+        assert_eq!(
+            config.world.zone_exits,
+            HashMap::from([(
+                13030652,
+                ZoneExit {
+                    zone: 1191,
+                    position: [0.0, 42.0, -225.0, 0.0],
+                }
+            )])
+        );
+
+        // It has to stay optional, because existing configs don't have it.
+        let config: Config = serde_yaml_ng::from_str("world: {}\n").unwrap();
+        assert!(config.world.zone_exits.is_empty());
     }
 }

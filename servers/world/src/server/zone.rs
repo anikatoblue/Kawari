@@ -1000,6 +1000,38 @@ pub fn change_zone_warp_to_pop_range(
     );
 }
 
+/// Sends the needed information to ZoneConnection for a zone change, to a fixed [x, y, z, rotation].
+fn change_zone_warp_to_position(
+    data: &mut WorldServer,
+    network: &mut NetworkState,
+    game_data: &mut GameData,
+    lua: &KawariLua,
+    destination_zone_id: u16,
+    [x, y, z, rotation]: [f32; 4],
+    from_actor_id: ObjectId,
+    info: &WarpInfo,
+) {
+    let (target_instance, needs_init_zone) = begin_change_zone(
+        data,
+        network,
+        game_data,
+        lua,
+        destination_zone_id,
+        from_actor_id,
+        None,
+        info,
+    );
+    do_change_zone(
+        network,
+        target_instance,
+        needs_init_zone,
+        Some(Position(Vec3A::new(x, y, z))),
+        Some(rotation),
+        from_actor_id,
+        info,
+    );
+}
+
 /// Sends the needed information to ZoneConnection for a zone change.
 pub fn change_zone_warp_to_entrance(
     network: &mut NetworkState,
@@ -1268,23 +1300,14 @@ pub fn handle_zone_messages(
                         .expect("Failed to find the aetheryte!");
 
                     let config = get_config();
-                    if let Some([x, y, z, rotation]) = config.world.aetheryte_positions.get(id) {
-                        let (target_instance, needs_init_zone) = begin_change_zone(
+                    if let Some(position) = config.world.aetheryte_positions.get(id) {
+                        change_zone_warp_to_position(
                             &mut data,
                             &mut network,
                             &mut game_data,
                             &lua,
                             destination_zone_id,
-                            *from_actor_id,
-                            None,
-                            warp_info,
-                        );
-                        do_change_zone(
-                            &mut network,
-                            target_instance,
-                            needs_init_zone,
-                            Some(Position(Vec3A::new(*x, *y, *z))),
-                            Some(*rotation),
+                            *position,
                             *from_actor_id,
                             warp_info,
                         );
@@ -1424,6 +1447,20 @@ pub fn handle_zone_messages(
                     }
                 }
                 WarpTarget::ExitBox(id) => {
+                    if let Some(exit) = get_config().world.zone_exits.get(id) {
+                        change_zone_warp_to_position(
+                            &mut data,
+                            &mut network,
+                            &mut game_data,
+                            &lua,
+                            exit.zone,
+                            exit.position,
+                            *from_actor_id,
+                            warp_info,
+                        );
+                        return true;
+                    }
+
                     // first, find the zone jump in the current zone
                     let mut destination_zone_id;
                     let destination_instance_id;

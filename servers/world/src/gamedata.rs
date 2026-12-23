@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -664,8 +664,36 @@ impl GameData {
         (step2 % 100) as i32
     }
 
+    /// Picks a weather from a list of weather ids and how likely each one is compared to the others.
+    ///
+    /// The target is a number from 0 to 99, see `calculate_target`. Returns `None` if nothing in the list can be picked.
+    fn pick_weather(weathers: &BTreeMap<u8, u32>, target: i32) -> Option<i32> {
+        let total: u64 = weathers.values().map(|chance| *chance as u64).sum();
+        let target = target as u64 * total;
+
+        let mut sum = 0;
+        for (weather_id, chance) in weathers {
+            sum += *chance as u64 * 100;
+            if target < sum {
+                return Some(*weather_id as i32);
+            }
+        }
+
+        None
+    }
+
     /// Gets the current weather for the given zone id
     pub fn get_weather(&mut self, zone_id: u32) -> Option<i32> {
+        if let Some(weathers) = get_config().world.zone_weathers.get(&zone_id) {
+            if let Some(weather_id) = Self::pick_weather(weathers, Self::calculate_target()) {
+                return Some(weather_id);
+            }
+
+            tracing::warn!(
+                "No usable weathers in zone_weathers for zone {zone_id}, using its regular ones!"
+            );
+        }
+
         let row = self.territory_type_sheet.row(zone_id)?;
 
         let weather_rate_id = row.WeatherRate;
@@ -1794,5 +1822,30 @@ impl Resource for SqPackResourceSpy {
 
     fn exists(&mut self, path: &str) -> bool {
         self.sqpack_resource.exists(path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pick_weather_only_from_list() {
+        // The chances don't need to add up to 100. A weather with no chance is never picked.
+        let weathers = BTreeMap::from([(2, 40), (3, 35), (4, 0), (6, 5)]);
+
+        let mut picked: HashMap<i32, usize> = HashMap::new();
+        for target in 0..100 {
+            let weather_id = GameData::pick_weather(&weathers, target).unwrap();
+            *picked.entry(weather_id).or_default() += 1;
+        }
+
+        assert_eq!(picked, HashMap::from([(2, 50), (3, 44), (6, 6)]));
+    }
+
+    #[test]
+    fn pick_weather_without_usable_weathers() {
+        assert_eq!(GameData::pick_weather(&BTreeMap::new(), 0), None);
+        assert_eq!(GameData::pick_weather(&BTreeMap::from([(2, 0)]), 0), None);
     }
 }

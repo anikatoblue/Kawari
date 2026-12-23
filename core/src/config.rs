@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     net::{IpAddr, SocketAddr},
     path::PathBuf,
     str::FromStr,
@@ -398,6 +398,11 @@ pub struct WorldConfig {
     /// This is for clients with modified zones, where the usual position doesn't make sense.
     #[serde(default)]
     pub aetheryte_positions: HashMap<u32, [f32; 4]>,
+
+    /// Overrides which weathers a zone can have, and how likely each one is compared to the others. Indexed by the TerritoryType and then the Weather Excel sheet.
+    /// This is for clients with modified zones, which show a black sky for weathers they don't define.
+    #[serde(default)]
+    pub zone_weathers: HashMap<u32, BTreeMap<u8, u32>>,
 }
 
 impl Default for WorldConfig {
@@ -418,6 +423,7 @@ impl Default for WorldConfig {
             language: Self::default_language(),
             spawn_fates: Self::default_spawn_fates(),
             aetheryte_positions: HashMap::default(),
+            zone_weathers: HashMap::default(),
         }
     }
 }
@@ -669,5 +675,25 @@ pub fn get_config() -> Config {
         serde_yaml_ng::from_str(&data).expect("Failed to parse config.yaml")
     } else {
         Config::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn read_zone_weathers() {
+        let config: Config =
+            serde_yaml_ng::from_str("world:\n  zone_weathers:\n    1190: {2: 40, 3: 35}\n")
+                .unwrap();
+        assert_eq!(
+            config.world.zone_weathers,
+            HashMap::from([(1190, BTreeMap::from([(2, 40), (3, 35)]))])
+        );
+
+        // It has to stay optional, because existing configs don't have it.
+        let config: Config = serde_yaml_ng::from_str("world: {}\n").unwrap();
+        assert!(config.world.zone_weathers.is_empty());
     }
 }
